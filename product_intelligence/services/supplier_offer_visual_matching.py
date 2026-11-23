@@ -54,13 +54,15 @@ class SupplierOfferVisualMatchingService:
             if not references:
                 continue
 
-            result = self.matching_service.match(
-                references=references,
-                supplier_offers=offers,
-                product_idea_name=offers[0].product_idea.name,
-            )
-
-            result_matches = result.get("matches", [])
+            result_matches = []
+            for start in range(0, len(offers), 5):
+                batch = offers[start:start + 5]
+                result = self.matching_service.match(
+                    references=references,
+                    supplier_offers=batch,
+                    product_idea_name=offers[0].product_idea.name,
+                )
+                result_matches.extend(result.get("matches", []))
 
             offers_by_id = {
                 offer.id: offer

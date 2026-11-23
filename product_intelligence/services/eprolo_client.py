@@ -106,8 +106,8 @@ class EproloClient:
         self,
         keyword,
         matching_service,
-        ware_type_id,
-        ware_type_two_id,
+        ware_type_id=None,
+        ware_type_two_id=None,
         max_pages=5,
         max_results=20,
     ):
@@ -124,14 +124,9 @@ class EproloClient:
             for product in products:
                 if not isinstance(product, dict):
                     continue
-                if not self._belongs_to_category(
-                    product,
-                    ware_type_id=ware_type_id,
-                    ware_type_two_id=(
-                        ware_type_two_id
-                    ),
-                ):
-                    continue
+                if ware_type_id is not None and ware_type_two_id is not None:
+                    if not self._belongs_to_category(product, ware_type_id, ware_type_two_id):
+                        continue
                 if matching_service.is_relevant(
                     product_name=(
                         product.get("title") or ""

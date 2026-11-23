@@ -83,8 +83,18 @@ class ProductIdeaVisualReference(BaseModel):
     source_url: str
     image_url: str
 
+class ProductFunctionalRequirements(BaseModel):
+    product_description: str = Field(min_length=1)
+    essential_functions: list[str] = Field(min_length=1)
+    technical_constraints: list[str] = Field(default_factory=list)
+    optional_features: list[str] = Field(default_factory=list)
+    acceptable_alternatives: list[str] = Field(default_factory=list)
+    exclusion_criteria: list[str] = Field(default_factory=list)
+
+
 class ProductIdea(BaseModel):
     name: str
+    functional_requirements: ProductFunctionalRequirements
 
     category_path: list[str] = Field(
         min_length=3,
@@ -222,6 +232,16 @@ Cette orientation reste preliminaire : la saturation, les couts, la rentabilite 
 
 Recherche à la fois la demande confirmée sur FR/BE/ES et les signaux relevant d un radar précurseur international.
 Observe plusieurs catégories candidates avant de sélectionner au maximum cinq catégories pour étude commerciale.
+Recherche une diversite de formes d innovation : technologies nouvelles, ameliorations fonctionnelles recentes de produits classiques et innovations pratiques d usage.
+
+Ne privilegie pas systematiquement les appareils electroniques complexes, les produits experimentaux ou les technologies tres specialisees. Evalue chaque candidat selon son avantage concret pour le client, ses preuves d emergence et ses perspectives de commercialisation.
+
+Privilegie des la decouverte les innovations ayant une probabilite raisonnable d etre disponibles en dropshipping. Evalue cette probabilite a partir d indices concrets : produit deja commercialise, fabricant identifiable, distribution grossiste accessible, commande individuelle plausible et expedition directe au client final sans stock prealable. CJdropshipping est le fournisseur prioritaire, mais sa presence au catalogue n est pas obligatoire : un sourcing CJ ou un fournisseur alternatif reste envisageable. Declasse les innovations uniquement au stade de prototype, de financement participatif ou sans perspective credible d approvisionnement a court terme. Ne suppose jamais une disponibilite fournisseur non documentee.
+
+Ne presente jamais la disponibilite en dropshipping comme confirmee sans preuve. La recherche fournisseur specialisee verifiera ensuite cette disponibilite, les pays desservis, les couts et les delais.
+
+Ne rejette pas automatiquement une innovation technologique avancee lorsqu elle presente une differenciation solide et des perspectives d approvisionnement credibles.
+
 Diversifie les idees finales entre plusieurs familles commerciales reelles (maison, cuisine, animaux, jardin, loisirs, bien-etre, accessoires pratiques ou autres). Ne retiens jamais plus de deux idees appartenant a une meme famille commerciale, meme si leurs noms ou sous-categories different. Vise au moins trois familles distinctes. Ne sacrifie pas la qualite des preuves et n invente pas de tendances pour respecter cette diversification.
 Compare les candidats sans quota géographique et sans ordre géographique : un signal précurseur international solide peut être retenu même si la demande n est pas encore confirmée sur FR/BE/ES.
 Distingue toujours un signal précurseur international d une preuve de demande confirmée sur FR/BE/ES.
@@ -229,6 +249,24 @@ Distingue toujours un signal précurseur international d une preuve de demande c
 Une catégorie doit être suffisamment précise
 pour permettre ensuite une recherche dans les
 catalogues de plusieurs fournisseurs.
+
+EXIGENCES FONCTIONNELLES POUR LA COMPARAISON FOURNISSEUR :
+Pour chaque idee, renseigne obligatoirement functional_requirements :
+- product_description : description precise du produit et de son fonctionnement ;
+- essential_functions : fonctions indispensables pour resoudre le probleme client, au moins une ;
+- technical_constraints : uniquement les contraintes techniques reellement indispensables ;
+- optional_features : caracteristiques souhaitables mais non obligatoires ;
+- acceptable_alternatives : technologies ou mecanismes differents offrant un resultat fonctionnel equivalent ;
+- exclusion_criteria : incompatibilites fonctionnelles explicites.
+Distingue strictement fonctions essentielles et options.
+Une fonction est indispensable uniquement si son absence empeche de satisfaire le besoin principal du client ou supprime une caracteristique differenciante explicitement recherchee.
+Ne classe pas comme indispensable une fonction de confort, de securite complementaire ou une amelioration secondaire sans justification liee au besoin principal.
+Distingue les fonctions attendues des composants et moyens techniques permettant de les realiser.
+Accepte plusieurs solutions techniques lorsqu elles assurent les memes fonctions indispensables.
+Ne multiplie pas artificiellement les fonctions indispensables : chaque exigence doit etre justifiee par le besoin client ou la differenciation recherchee.
+Ne transforme jamais un mot-cle fournisseur, une marque, une couleur ou une caracteristique facultative en obligation.
+N invente aucune contrainte technique non justifiee.
+Les exigences doivent permettre une comparaison objective avec les descriptions des produits fournisseurs.
 
 Pour chaque catégorie :
 
@@ -240,9 +278,13 @@ Pour chaque catégorie :
 - indique les pays concernés ;
 - fournis des mots-clés adaptés à une recherche
   future auprès des fournisseurs et sur le Web ;
-- fournis séparément entre un et cinq mots-clés
-  fournisseur en anglais, précis et adaptés aux
-  catalogues internationaux;
+- fournis séparément entre trois et cinq mots-clés
+  fournisseur en anglais, complémentaires et adaptés aux
+  catalogues internationaux : une désignation courte du produit,
+  une formulation précise de l innovation, des variantes de
+  fonctionnalités et des synonymes commerciaux pertinents ;
+  évite les expressions excessivement longues et les mots-clés
+  génériques sans rapport avec le produit recherché ;
 - conserve ces supplier_search_keywords en anglais comme référence canonique pour les catalogues internationaux, notamment EPROLO et CJ CN ;
  - fournis aussi supplier_search_keywords_localized : pour chaque mot-cle fournisseur anglais, fournis une variante de recherche locale en FR (francais), BE (francais ou neerlandais selon le contexte) et ES (espagnol), sans remplacer le mot-cle anglais canonique ;
 - fournis des images associées à chaque mot-clé fournisseur ;
@@ -257,6 +299,7 @@ Pour chaque catégorie :
   markets : la liste des marchés où ce signal a réellement été observé ; privilégie les codes des pays réellement identifiables dans les sources (par exemple US, JP, KR) ; utilise International uniquement lorsque les sources ne permettent pas une attribution géographique plus précise ;
   role : target_market si le signal concerne directement FR/BE/ES, ou precursor s il s agit d un signal précurseur international ;
 - pour chaque idee retenue, fournis au moins un signal precursor appuye par une source publique ; les signaux target_market servent a confirmer le potentiel local mais ne remplacent pas ce signal precursor ;
+- ce signal precursor obligatoire doit avoir type direct ou trend ET strength moderate ou strong, sur la base de preuves publiques reelles ; si aucune preuve ne satisfait ces criteres, ne retiens pas cette idee ;
   strength : classer la force du signal selon les preuves observees : weak pour un indice indirect ou limite, moderate pour un signal concret mais de portee ou de preuve limitee, strong pour un signal direct et solidement etaye par les elements publics observes ;
   metric : le nom de l indicateur public effectivement observe (par exemple sales, reviews, ranking, search_trend ou adoption) ;
   value : la valeur ou le constat publie par la source, sans inventer ni estimer une valeur absente ;
@@ -303,6 +346,8 @@ Les pays autorisés sont uniquement :
 - ES pour l’Espagne.
 """
 
+    # BLOC QUALITE DESACTIVE TEMPORAIREMENT POUR DIAGNOSTIC
+    # 'QUALITE ET FAISABILITE COMMERCIALE DES IDEES :\nRecherche une diversite de formes d innovation : technologies nouvelles, ameliorations fonctionnelles recentes de produits classiques et innovations pratiques d usage.\nNe privilegie pas systematiquement les appareils electroniques complexes, les produits experimentaux ou les technologies tres specialisees. Evalue chaque candidat selon son avantage concret pour le client, ses preuves d emergence et ses perspectives de commercialisation.\nFavorise, a qualite de preuves et potentiel commercial comparables, les produits dont l approvisionnement en dropshipping semble realiste : produit physique identifiable, possibilite plausible de commande individuelle et expedition directe au client final sans stock prealable.\nNe presente jamais la disponibilite en dropshipping comme confirmee sans preuve. La recherche fournisseur specialisee verifiera ensuite cette disponibilite, les pays desservis, les couts et les delais.\nNe rejette pas automatiquement une innovation technologique avancee lorsqu elle presente une differenciation solide et des perspectives d approvisionnement credibles.\n\n'
     TARGET_COUNTRIES = [
         "FR",
         "BE",

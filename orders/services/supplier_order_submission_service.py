@@ -1,3 +1,4 @@
+from pathlib import Path
 from collections import defaultdict
 
 from django.db import transaction
@@ -68,7 +69,8 @@ class SupplierOrderSubmissionService:
         source,
     ):
         mode = "sandbox" if sandbox else "production"
-        key = f"ECOMMERCEIA-{order.id}-{supplier.id}-{mode.upper()}"
+        campaign_id = Path("/home/ubuntu/ecommerceia-data/cj_campaign_id").read_text().strip()
+        key = f"ECOMMERCEIA-{campaign_id}-{order.id}-{supplier.id}-{mode.upper()}"
         supplier_order, _ = SupplierOrder.objects.get_or_create(
             order=order,
             supplier=supplier,

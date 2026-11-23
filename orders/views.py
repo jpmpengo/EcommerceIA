@@ -878,8 +878,8 @@ def stripe_webhook(request):
 
     if event["type"] == "checkout.session.completed":
         session = event["data"]["object"]
-        metadata = session.get("metadata", {})
-        order_id = metadata.get("order_id")
+        metadata = session["metadata"] or {}
+        order_id = metadata["order_id"] if "order_id" in metadata else None
 
         if order_id:
             order = Order.objects.filter(
@@ -888,10 +888,18 @@ def stripe_webhook(request):
             ).first()
 
             if order is not None:
-                OrderPaymentService.confirm_payment(
-                    order_id=order_id,
-                    stripe_session_id=session["id"],
-                )
+                try:
+                    OrderPaymentService.confirm_payment(
+                        order_id=order_id,
+                        stripe_session_id=session["id"],
+                    )
+                except Exception:
+                    import logging
+                    logging.getLogger("django.request").exception(
+                        "Erreur confirmation paiement Stripe commande %s",
+                        order_id,
+                    )
+                    raise
 
     return HttpResponse(status=200)
 

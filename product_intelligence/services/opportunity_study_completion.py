@@ -19,6 +19,36 @@ class OpportunityStudyCompletionService:
                     recommendation.completion_history = [*(recommendation.completion_history or []), {"date": timezone.now().isoformat(), "action": "supplier_visual_mismatch_rejection", "reason": reason, "differences": differences}]
                     recommendation.save(update_fields=["decision", "summary", "merchant_summary", "completion_history"])
                 return {"status": "rejected", "reason": reason}
+        if recommendation.decision == "study" and opportunity.status == "review":
+            from datetime import datetime
+            from django.db import transaction
+            from django.utils import timezone
+            history = list(recommendation.completion_history or [])
+            reevaluated = False
+            for entry in history:
+                if not entry.get("results"):
+                    continue
+                try:
+                    completed_at = datetime.fromisoformat(entry["date"])
+                    if timezone.is_naive(completed_at):
+                        completed_at = timezone.make_aware(completed_at)
+                    if recommendation.updated_at > completed_at:
+                        reevaluated = True
+                        break
+                except (KeyError, ValueError, TypeError):
+                    continue
+            if reevaluated:
+                reason = "Etude cloturee : decision study maintenue apres recherche complementaire et reevaluation IA."
+                with transaction.atomic():
+                    opportunity.status = "rejected"
+                    opportunity.save(update_fields=["status"])
+                    recommendation.decision = "reject"
+                    recommendation.summary = reason + " " + (recommendation.summary or "")
+                    recommendation.merchant_summary = reason
+                    recommendation.study_blockers = []
+                    recommendation.completion_history = [*history, {"date": timezone.now().isoformat(), "action": "automatic_rejection", "reason": reason}]
+                    recommendation.save(update_fields=["decision", "summary", "merchant_summary", "study_blockers", "completion_history"])
+                return {"status": "rejected", "reason": reason}
         blockers = [b for b in (recommendation.study_blockers or []) if isinstance(b, dict)] if recommendation.decision == "study" else []
         if blockers and getattr(opportunity, "status", "review") == "review":
             from datetime import datetime, timedelta
@@ -111,3 +141,17 @@ class OpportunityStudyCompletionService:
                 review_context = OpportunityReviewContext.build(completed_studies={"financial": {"status": "previously_calculated", "rule": "Reuse EcommerceIA financial calculations; reopen only for a new verifiable contradiction"}}, requested_complements=blockers, completion_results=completion_results)
                 if updated:
                     OpportunityAIRecommendationRunner.run_with_openai(opportunity, review_context=review_context)
+                    opportunity.refresh_from_db()
+                    recommendation.refresh_from_db()
+                    if opportunity.status == "review" and recommendation.decision == "study":
+                        from django.db import transaction
+                        reason = "Etude cloturee : decision study maintenue apres recherche complementaire et reevaluation IA."
+                        with transaction.atomic():
+                            opportunity.status = "rejected"
+                            opportunity.save(update_fields=["status"])
+                            recommendation.decision = "reject"
+                            recommendation.summary = reason + " " + (recommendation.summary or "")
+                            recommendation.merchant_summary = reason
+                            recommendation.study_blockers = []
+                            recommendation.completion_history = [*(recommendation.completion_history or []), {"date": timezone.now().isoformat(), "action": "automatic_rejection", "reason": reason}]
+                            recommendation.save(update_fields=["decision", "summary", "merchant_summary", "study_blockers", "completion_history"])

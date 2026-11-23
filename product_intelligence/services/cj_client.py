@@ -350,6 +350,7 @@ class CJClient:
         self,
         keyword,
         country_code=None,
+        page=1,
     ):
         url = (
             f"{self.BASE_URL}"
@@ -357,8 +358,9 @@ class CJClient:
         )
 
         params = {
-            "page": 1,
-            "size": 20,
+            "page": page,
+            "size": 100,
+            "features": "enable_description",
             "keyWord": keyword,
         }
 

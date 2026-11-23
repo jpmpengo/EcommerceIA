@@ -32,7 +32,10 @@ class ProductIdeaGenerationService:
     def generate(
         cls,
         model=None,
+        max_ideas=5,
     ):
+        if not 1 <= max_ideas <= 5:
+            raise ValueError("max_ideas doit etre compris entre 1 et 5.")
         if ProductIdea.objects.filter(
             status="proposed",
         ).exists():
@@ -86,6 +89,8 @@ class ProductIdeaGenerationService:
         ideas = cls._filter_qualified_ideas(ideas, qualifications)
         if not ideas:
             return 0
+
+        ideas = ideas[:max_ideas]
 
         cls._save_ideas(
             ideas=ideas,
@@ -220,6 +225,7 @@ class ProductIdeaGenerationService:
                     customer_problem=idea["customer_problem"],
                     target_customer=idea["target_customer"],
                     reason_to_study=idea["reason_to_study"],
+                    functional_requirements=idea["functional_requirements"],
                     countries=idea["countries"],
                     category_path=idea["category_path"],
                     search_keywords=idea["search_keywords"],

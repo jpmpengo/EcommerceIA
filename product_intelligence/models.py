@@ -254,6 +254,11 @@ class ProductIdea(models.Model):
         ),
     )
 
+    functional_requirements = models.JSONField(
+        default=dict,
+        verbose_name="Exigences fonctionnelles du produit",
+    )
+
     countries = models.JSONField(
         default=list,
         verbose_name="Pays ciblés",
@@ -755,7 +760,7 @@ class ComparablePrice(models.Model):
     )
 
     source_title = models.CharField(
-        max_length=255,
+        max_length=512,
     )
 
     source_url = models.URLField(

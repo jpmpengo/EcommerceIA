@@ -9,7 +9,7 @@ class SupplierPipelineReceptionNotificationStep:
         result = SupplierPipelineResult()
         if not getattr(settings, "ORDER_RECEPTION_AUTO_EMAIL_ENABLED", False):
             return result
-        report = ReceptionMonitoringRunner.run_notifications("http://127.0.0.1:8000")
+        report = ReceptionMonitoringRunner.run_notifications(settings.ORDER_RECEPTION_SITE_URL)
         result.operations_effectuees = report["sent"]
         for error in report["errors"]:
             result.incidents.append("Commande {} : notification impossible - {}".format(error["order_id"], error["error"]))

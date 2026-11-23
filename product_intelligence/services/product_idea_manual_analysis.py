@@ -1,3 +1,4 @@
+from product_intelligence.services.supplier_offer_initial_study_completion import SupplierOfferInitialStudyCompletionService
 from collections import defaultdict
 
 from product_intelligence.models import (
@@ -83,7 +84,6 @@ class ProductIdeaManualAnalysisService:
 
         for offer in offers:
             analyzed_count += 1
-            from product_intelligence.services.supplier_offer_initial_study_completion import SupplierOfferInitialStudyCompletionService
             result = SupplierOfferInitialStudyCompletionService.analyze(analyzer, offer)
             status = result.get("status")
 

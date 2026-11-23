@@ -57,7 +57,7 @@ class Command(BaseCommand):
         if send:
             if not getattr(settings, "ORDER_RECEPTION_AUTO_EMAIL_ENABLED", False):
                 raise CommandError("Notifications automatiques desactivees.")
-            site_url = "http://127.0.0.1:8000" if test_mode else getattr(settings, "ORDER_RECEPTION_SITE_URL", "")
+            site_url = getattr(settings, "ORDER_RECEPTION_SITE_URL", "")
             parsed = urlparse(site_url)
             if test_mode and getattr(settings, "ORDER_RECEPTION_TEST_EMAIL", "") != "jpmpengo@yahoo.fr":
                 raise CommandError("Adresse de test non autorisee.")

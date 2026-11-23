@@ -34,3 +34,4 @@ data/*.csv
 *.log
 logs/
 supplier_pipeline_v2_cache/
+/config_windows.cmd

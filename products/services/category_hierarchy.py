@@ -27,10 +27,11 @@ class CategoryHierarchyService:
             category = next((item for item in Category.objects.filter(parent=parent) if CategoryNormalizationService.normalize(item.name) == key), None)
             if category is None:
                 base_slug = slugify("-".join([*(cls._ancestor_names(parent)), canonical])) or "categorie"
-                slug = base_slug
+                slug = base_slug[:50].rstrip("-")
                 suffix = 2
                 while Category.objects.filter(slug=slug).exists():
-                    slug = f"{base_slug}-{suffix}"
+                    ending = f"-{suffix}"
+                    slug = base_slug[:50 - len(ending)].rstrip("-") + ending
                     suffix += 1
                 category = Category.objects.create(parent=parent, name=canonical, slug=slug)
             parent = category

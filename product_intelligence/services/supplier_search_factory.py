@@ -162,6 +162,10 @@ class SupplierSearchFactory:
             )
         )
 
+        from product_intelligence.services.supplier_semantic_matching import SupplierSemanticMatchingService
+        from product_intelligence.services.supplier_functional_matching import SupplierFunctionalMatchingService
+        from product_intelligence.services.openai_client import OpenAIClient
+        from openai import OpenAI
         return CJSupplierSearcher(
             client=client,
             supplier=supplier,
@@ -172,8 +176,11 @@ class SupplierSearchFactory:
             category_matching_service=(
                 SupplierCategoryMatchingService()
             ),
+            semantic_matching_service=SupplierSemanticMatchingService(),
+            functional_matching_service=SupplierFunctionalMatchingService(OpenAIClient(client=OpenAI(http_client=http_client, timeout=120.0, max_retries=1), model="gpt-5-mini")),
             sleep_func=time.sleep,
             request_delay=1.3,
+            max_pages=2,
         )
 
     @classmethod

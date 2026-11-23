@@ -28,9 +28,9 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv("DJANGO_ENV", "preproduction") == "development"
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['preprod.ecommerceia.fr', '127.0.0.1', 'localhost']
 
 
 # Application definition
@@ -90,8 +90,12 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db_ecommerceia_clean.sqlite3",
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.getenv("DB_NAME") or os.environ["POSTGRES_DB"],
+        "USER": os.getenv("DB_USER") or os.environ["POSTGRES_USER"],
+        "PASSWORD": os.getenv("DB_PASSWORD") or os.environ["POSTGRES_PASSWORD"],
+        "HOST": os.getenv("DB_HOST", "127.0.0.1"),
+        "PORT": os.getenv("DB_PORT", "5432"),
     }
 }
 
@@ -192,3 +196,11 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'EcommerceIA <no-reply@ecom
 ORDER_SATISFACTION_DELAY_DAYS = int(os.getenv("ORDER_SATISFACTION_DELAY_DAYS", "0"))
 
 NIGHTLY_PRODUCT_IDEAS_TIME = __import__("os").getenv("NIGHTLY_PRODUCT_IDEAS_TIME", "03:00")
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = not DEBUG
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+CSRF_TRUSTED_ORIGINS = ["https://preprod.ecommerceia.fr"]
+
+STATIC_ROOT = BASE_DIR / "staticfiles"

@@ -37,19 +37,12 @@ class EproloSupplierSearcher:
         )
         offers = []
         seen_products = set()
-        category = self.category_resolver.resolve(
-            product_idea.name,
-            " ".join(keywords),
-        )
-        if category is None:
-            return []
         for keyword in keywords:
             if len(offers) >= self.max_offers:
                 break
             products = self.client.search_products(
                 keyword=keyword,
                 matching_service=self.matching_service,
-                **category,
                 max_pages=self.max_catalog_pages,
                 max_results=self.max_offers,
             )

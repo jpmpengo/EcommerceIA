@@ -217,13 +217,104 @@ class ProductIdeaNightlyOrchestratorServiceTests(TestCase):
         self.assertEqual([call.kwargs["product_idea"].pk for call in analysis_service.run.call_args_list], [second.pk])
         self.assertEqual(result["succeeded_ids"], [second.pk])
 
+    def test_three_generations_process_distinct_ideas(self):
+        from unittest.mock import patch
+
+        selection_service = Mock()
+        selection_service.select.side_effect = lambda idea, **kwargs: idea
+        analysis_service = Mock()
+
+        def analyze(product_idea):
+            product_idea.status = "validated"
+            product_idea.save(update_fields=["status"])
+            return {"product_idea_id": product_idea.pk, "processed_opportunity_ids": []}
+
+        analysis_service.run.side_effect = analyze
+        counter = [0]
+
+        def generate():
+            counter[0] += 1
+            ProductIdea.objects.create(
+                name=f"Generation {counter[0]}",
+                customer_problem="Probleme",
+                target_customer="Client",
+                reason_to_study="Raison",
+                countries=["FR"],
+            )
+            return 1
+
+        with patch("product_intelligence.services.product_idea_generation.ProductIdeaGenerationService.generate", side_effect=generate):
+            result = ProductIdeaNightlyOrchestratorService.run(
+                selection_service=selection_service,
+                analysis_service=analysis_service,
+            )
+
+        self.assertEqual(counter[0], 3)
+        self.assertEqual(len(result["generated_idea_ids"]), 3)
+        self.assertEqual(len(result["succeeded_ids"]), 3)
+        self.assertEqual(analysis_service.run.call_count, 3)
+        self.assertEqual(len(set(result["succeeded_ids"])), 3)
+
+    def test_stops_after_five_recommended_opportunities(self):
+        from decimal import Decimal
+        from unittest.mock import patch
+        from product_intelligence.models import ProductOpportunity, OpportunityAIRecommendation
+
+        selection_service = Mock()
+        selection_service.select.side_effect = lambda idea, **kwargs: idea
+        analysis_service = Mock()
+
+        def generate():
+            ProductIdea.objects.create(
+                name="Generation test",
+                customer_problem="Probleme",
+                target_customer="Client",
+                reason_to_study="Raison",
+                countries=["FR"],
+            )
+            return 1
+
+        def analyze(product_idea):
+            ids = []
+            for i in range(5):
+                opportunity = ProductOpportunity.objects.create(
+                    name=f"Opportunite test {i}",
+                    source_name="Test",
+                    supplier_price=Decimal("10.00"),
+                    market_price=Decimal("30.00"),
+                    status="review",
+                )
+                OpportunityAIRecommendation.objects.create(
+                    opportunity=opportunity,
+                    decision="recommend",
+                    summary="Recommandation favorable",
+                )
+                ids.append(opportunity.pk)
+            product_idea.status = "validated"
+            product_idea.save(update_fields=["status"])
+            return {"product_idea_id": product_idea.pk, "processed_opportunity_ids": ids}
+
+        analysis_service.run.side_effect = analyze
+
+        with patch("product_intelligence.services.product_idea_generation.ProductIdeaGenerationService.generate", side_effect=generate) as generation_mock, patch("product_intelligence.services.product_idea_nightly_orchestrator.OpportunityAIRecommendationRunner.run_with_openai") as recommendation_mock, patch("product_intelligence.services.opportunity_study_completion.OpportunityStudyCompletionService.run"):
+            recommendation_mock.side_effect = lambda opportunity: opportunity.ai_recommendation
+            result = ProductIdeaNightlyOrchestratorService.run(
+                selection_service=selection_service,
+                analysis_service=analysis_service,
+            )
+
+        self.assertEqual(generation_mock.call_count, 1)
+        self.assertEqual(len(result["generated_idea_ids"]), 1)
+        self.assertEqual(len(result["recommendation_reports"]), 5)
+        self.assertEqual(len(result["failures"]), 0)
+
     def test_generates_ideas_when_none_are_proposed(self):
         from unittest.mock import patch
 
         with patch("product_intelligence.services.product_idea_generation.ProductIdeaGenerationService.generate") as generate:
             ProductIdeaNightlyOrchestratorService.run()
 
-        generate.assert_called_once_with()
+        self.assertEqual(generate.call_count, 3)
 
     def test_study_comparables_trigger_completion_and_one_reevaluation(self):
         from unittest.mock import patch

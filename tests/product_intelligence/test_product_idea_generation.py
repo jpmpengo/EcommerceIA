@@ -47,6 +47,39 @@ class ProductIdeaGenerationServiceTests(
         self.assertIsNotNone(mock_score.call_args.kwargs.get("reference_date"))
 
 
+    @patch.object(ProductIdeaGenerationService, "_build_discovery_service")
+    def test_generation_completes_three_ideas_to_five_with_two_discoveries(self, mock_build):
+        from unittest.mock import MagicMock
+
+        def idea(number):
+            return {
+                "name": f"Idee {number}",
+                "customer_problem": "Probleme",
+                "target_customer": "Client",
+                "reason_to_study": "Raison",
+                "countries": ["FR"],
+                "category_path": [["Maison", "Organisation"], ["Jardin", "Entretien"], ["Loisirs", "Accessoires"], ["Cuisine", "Preparation"], ["Animaux", "Confort"]][number - 1],
+                "search_keywords": [f"produit {number}"],
+                "supplier_search_keywords": [f"supplier keyword {number}"],
+                "supplier_search_keywords_localized": [{"supplier_search_keyword": f"supplier keyword {number}", "FR": "mot cle", "DE": "stichwort", "ES": "palabra"}],
+                "visual_references": [{"supplier_search_keyword": f"supplier keyword {number}", "product_name": "Produit", "source_title": "Source", "source_url": "https://example.com/product", "image_url": "https://example.com/image.jpg"}],
+                "demand_signals": ["Signal"],
+                "demand_signal_assessments": [{"type": "trend", "markets": ["US"], "role": "precursor", "strength": "strong", "metric": "search_trend", "value": "growth", "source_url": "https://example.com/source", "observed_at": "2026-09-28"}],
+                "evidence_sources": [{"title": "Source", "url": "https://example.com/source", "evidence": "Evidence"}],
+            }
+
+        discovery = mock_build.return_value
+        discovery.discover.side_effect = [
+            {"ideas": [idea(1), idea(2), idea(3)]},
+            {"ideas": [idea(4), idea(5)]},
+        ]
+
+        generated = ProductIdeaGenerationService.generate(model="test-model")
+
+        self.assertEqual(generated, 5)
+        self.assertEqual(ProductIdea.objects.count(), 5)
+        self.assertEqual(discovery.discover.call_count, 2)
+
     def test_normalizes_observed_at_date_for_json_storage(self):
         from datetime import date
 

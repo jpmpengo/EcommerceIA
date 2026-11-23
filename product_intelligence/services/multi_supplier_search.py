@@ -92,9 +92,7 @@ class MultiSupplierSearchService:
                 continue
 
             offers.extend(
-                supplier_offers[
-                    :self.MAX_OFFERS_PER_SUPPLIER
-                ]
+                supplier_offers
             )
 
         return offers
