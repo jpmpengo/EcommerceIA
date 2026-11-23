@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 
 class FunctionalMatchResult(BaseModel):
     candidate_id: str
+    selected_variant_id: str | None = None
     decision: Literal["match", "reject"]
     reason: str
     missing_features: list[str] = Field(default_factory=list)
@@ -11,7 +12,7 @@ class FunctionalMatchResponse(BaseModel):
     results: list[FunctionalMatchResult] = Field(default_factory=list)
 
 class SupplierFunctionalMatchingService:
-    INSTRUCTIONS = "En te basant uniquement sur les descriptions disponibles, le produit fournisseur peut-il satisfaire les besoins et attentes essentiels des clients auxquels s adresse le produit de reference, meme si ses caracteristiques techniques ou ses fonctionnalites different ? Evalue le resultat concret obtenu par le client plutot que la correspondance exacte des fonctionnalites. Respecte les besoins essentiels et les exclusions explicites de l idee. Accepte les solutions fonctionnellement equivalentes. Ne suppose aucune fonctionnalite non documentee et distingue une fonction explicitement absente d une fonction simplement non mentionnee. Reponds match si les informations disponibles permettent raisonnablement de confirmer la satisfaction des attentes essentielles, sinon reject, y compris lorsque les informations sont insuffisantes. Dans la justification, distingue les incompatibilites etablies des fonctionnalites non documentees. Ne recherche pas sur le Web. Pour chaque candidat, retourne candidate_id, decision, reason et missing_features. Justifie brievement ta decision."
+    INSTRUCTIONS = "En te basant uniquement sur les descriptions disponibles, le produit fournisseur peut-il satisfaire les besoins et attentes essentiels des clients auxquels s adresse le produit de reference, meme si ses caracteristiques techniques ou ses fonctionnalites different ? Evalue le resultat concret obtenu par le client plutot que la correspondance exacte des fonctionnalites. Respecte les besoins essentiels et les exclusions explicites de l idee. Accepte les solutions fonctionnellement equivalentes. Ne suppose aucune fonctionnalite non documentee et distingue une fonction explicitement absente d une fonction simplement non mentionnee. Reponds match si les informations disponibles permettent raisonnablement de confirmer la satisfaction des attentes essentielles, sinon reject, y compris lorsque les informations sont insuffisantes. Dans la justification, distingue les incompatibilites etablies des fonctionnalites non documentees. Ne recherche pas sur le Web. Pour chaque candidat, examine les variantes disponibles et leurs caracteristiques documentees. Retourne selected_variant_id avec le vid exact d une variante conforme aux besoins essentiels lorsque decision vaut match. Si aucune variante ne peut etre confirmee conforme, retourne reject et selected_variant_id null. Ne deduis jamais une fonctionnalite d une variante uniquement a partir des caracteristiques generales du produit parent. Retourne candidate_id, selected_variant_id, decision, reason et missing_features. Justifie brievement ta decision."
     def __init__(self, client):
         self.client = client
 

@@ -423,6 +423,10 @@ class CJSupplierSearcher:
                 )
             )
 
+            selected_variant_id = (functional_decisions.get(str(product_id), {}).get("selected_variant_id") if product_idea is not None and self.functional_matching_service is not None else None)
+            if product_idea is not None and self.functional_matching_service is not None:
+                variants = [v for v in variants if selected_variant_id and str(v.get("vid")) == str(selected_variant_id)]
+
             for variant in variants:
                 variant_id = variant.get(
                     "vid"

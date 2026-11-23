@@ -384,6 +384,184 @@ class CJSupplierSearcherTests(
             country_code="CN",
         )
 
+    def test_functional_matching_selects_second_variant(
+        self,
+    ):
+        idea = Mock()
+        idea.name = "Rangements modulaires"
+        idea.supplier_search_keywords = [
+            "space saving storage organizer",
+        ]
+
+        client = Mock()
+
+        client.search_products.return_value = [
+            {
+                "id": "P1",
+            },
+        ]
+
+        client.get_product_detail.return_value = {
+            "id": "P1",
+        }
+
+        product = {
+            "external_id": "P1",
+            "name": (
+                "Space Saving Storage Organizer"
+            ),
+            "currency": "USD",
+        }
+
+        client.normalize_product.return_value = (
+            product
+        )
+
+        first_variant = {
+            "vid": "V1",
+            "variantNameEn": (
+                "Storage Organizer Black"
+            ),
+            "variantSellPrice": "8.50",
+        }
+
+        second_variant = {
+            "vid": "V2",
+            "variantNameEn": (
+                "Storage Organizer White"
+            ),
+            "variantSellPrice": "8.75",
+        }
+
+        client.get_product_variants.return_value = [
+            first_variant,
+            second_variant,
+        ]
+
+        client.get_variant_stock.return_value = 100
+
+        expected_offer = Mock()
+        offer_service = Mock()
+
+        offer_service.create_offer_from_variant.return_value = (
+            expected_offer
+        )
+
+        searcher = CJSupplierSearcher(
+            client=client,
+            supplier=Mock(),
+            offer_service=offer_service,
+        )
+
+        matching = Mock()
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "match", "selected_variant_id": "V2", "reason": "Conforme", "missing_features": []}]}
+        searcher.functional_matching_service = matching
+        offers = searcher.search_for_idea(
+            product_idea=idea,
+        )
+
+        self.assertEqual(
+            offers,
+            [
+                expected_offer,
+            ],
+        )
+
+        offer_service.create_offer_from_variant.assert_called_once_with(
+            supplier=searcher.supplier,
+            product=product,
+            variant=second_variant,
+            stock=100,
+            supplier_search_keyword="space saving storage organizer",
+            stock_country="CN",
+            product_idea=idea,
+        )
+
+        client.get_variant_stock.assert_called_once_with(
+            variant_id="V2",
+            country_code="CN",
+        )
+
+    def test_functional_matching_rejects_unknown_variant(
+        self,
+    ):
+        idea = Mock()
+        idea.name = "Rangements modulaires"
+        idea.supplier_search_keywords = [
+            "space saving storage organizer",
+        ]
+
+        client = Mock()
+
+        client.search_products.return_value = [
+            {
+                "id": "P1",
+            },
+        ]
+
+        client.get_product_detail.return_value = {
+            "id": "P1",
+        }
+
+        product = {
+            "external_id": "P1",
+            "name": (
+                "Space Saving Storage Organizer"
+            ),
+            "currency": "USD",
+        }
+
+        client.normalize_product.return_value = (
+            product
+        )
+
+        first_variant = {
+            "vid": "V1",
+            "variantNameEn": (
+                "Storage Organizer Black"
+            ),
+            "variantSellPrice": "8.50",
+        }
+
+        second_variant = {
+            "vid": "V2",
+            "variantNameEn": (
+                "Storage Organizer White"
+            ),
+            "variantSellPrice": "8.75",
+        }
+
+        client.get_product_variants.return_value = [
+            first_variant,
+            second_variant,
+        ]
+
+        client.get_variant_stock.return_value = 100
+
+        expected_offer = Mock()
+        offer_service = Mock()
+
+        offer_service.create_offer_from_variant.return_value = (
+            expected_offer
+        )
+
+        searcher = CJSupplierSearcher(
+            client=client,
+            supplier=Mock(),
+            offer_service=offer_service,
+        )
+
+        matching = Mock()
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "match", "selected_variant_id": "V99", "reason": "Conforme", "missing_features": []}]}
+        searcher.functional_matching_service = matching
+        offers = searcher.search_for_idea(
+            product_idea=idea,
+        )
+
+        self.assertEqual(offers, [])
+        offer_service.create_offer_from_variant.assert_not_called()
+        client.get_variant_stock.assert_not_called()
+
     def test_tries_next_supplier_keyword_when_first_returns_nothing(
         self,
     ):
