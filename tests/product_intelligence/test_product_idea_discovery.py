@@ -10,6 +10,17 @@ from product_intelligence.services.product_idea_discovery import (
 from pydantic import ValidationError
 
 
+def make_functional_requirements(description, essential_function):
+    return {
+        "product_description": description,
+        "essential_functions": [essential_function],
+        "technical_constraints": [],
+        "optional_features": [],
+        "acceptable_alternatives": [],
+        "exclusion_criteria": [],
+    }
+
+
 class FakeDiscoveryClient:
 
     def __init__(self):
@@ -137,7 +148,7 @@ class ProductIdeaDiscoveryServiceTests(
             client.received_instructions,
         )
 
-        self.assertNotIn(
+        self.assertIn(
             "marketplace",
             (
                 client.received_instructions
@@ -219,12 +230,12 @@ class ProductIdeaDiscoveryServiceTests(
                     "ideas": categories,
                 }
             )
-    def test_instructions_request_localized_keywords_for_cj_europe(self):
+    def test_instructions_request_localized_keywords_for_target_markets(self):
         instructions = ProductIdeaDiscoveryService.INSTRUCTIONS
         self.assertIn("supplier_search_keywords_localized", instructions)
-        self.assertIn("CJ Europe", instructions)
+        self.assertIn("CJ CN", instructions)
         self.assertIn("FR", instructions)
-        self.assertIn("DE", instructions)
+        self.assertIn("BE", instructions)
         self.assertIn("ES", instructions)
         self.assertIn("anglais", instructions.lower())
 
@@ -270,6 +281,7 @@ class ProductIdeaDiscoveryServiceTests(
     def test_response_accepts_geographic_demand_signal_assessment(self):
         data = {
             "name": "Support ergonomique pour ordinateur portable",
+            "functional_requirements": make_functional_requirements('Foldable laptop stand', 'Support a laptop ergonomically'),
             "customer_problem": "Améliorer le confort de travail.",
             "target_customer": "Télétravailleurs.",
             "reason_to_study": "Signaux internationaux documentés.",
@@ -277,7 +289,7 @@ class ProductIdeaDiscoveryServiceTests(
             "category_path": ["Informatique", "Accessoires", "Supports ordinateur"],
             "search_keywords": ["support ordinateur portable"],
             "supplier_search_keywords": ["foldable laptop stand"],
-            "supplier_search_keywords_localized": [{"supplier_search_keyword": "foldable laptop stand", "FR": "support ordinateur portable pliable", "DE": "faltbarer laptopstander", "ES": "soporte plegable para portatil"}],
+            "supplier_search_keywords_localized": [{"supplier_search_keyword": "foldable laptop stand", "FR": "support ordinateur portable pliable", "BE": "support ordinateur portable pliable", "ES": "soporte plegable para portatil"}],
             "visual_references": [{"supplier_search_keyword": "foldable laptop stand", "product_name": "Laptop stand", "source_title": "Source", "source_url": "https://example.com/product", "image_url": "https://example.com/image.jpg"}],
             "demand_signals": ["Adoption documentée sur plusieurs marchés."],
             "demand_signal_assessments": [{"type": "trend", "markets": ["US", "JP"], "role": "precursor", "metric": "search_trend", "value": "documented growth", "source_url": "https://example.com/source", "observed_at": "2026-09-25", "strength": "moderate"}],
@@ -291,6 +303,7 @@ class ProductIdeaDiscoveryServiceTests(
     def test_response_accepts_hierarchical_category_path(self):
         data = {
             "name": "Éclairage rechargeable pour vélo",
+            "functional_requirements": make_functional_requirements('Rechargeable bike light', 'Provide cycling visibility'),
             "customer_problem": "Être visible à vélo.",
             "target_customer": "Cyclistes urbains.",
             "reason_to_study": "Besoin documenté.",
@@ -298,7 +311,7 @@ class ProductIdeaDiscoveryServiceTests(
             "category_path": ["Sport", "Vélo", "Éclairage"],
             "search_keywords": ["éclairage vélo"],
             "supplier_search_keywords": ["USB rechargeable bike light"],
-            "supplier_search_keywords_localized": [{"supplier_search_keyword": "USB rechargeable bike light", "FR": "eclairage velo rechargeable USB", "DE": "USB wiederaufladbares fahrradlicht", "ES": "luz de bicicleta recargable USB"}],
+            "supplier_search_keywords_localized": [{"supplier_search_keyword": "USB rechargeable bike light", "FR": "eclairage velo rechargeable USB", "BE": "eclairage velo rechargeable USB", "ES": "luz de bicicleta recargable USB"}],
             "visual_references": [{"supplier_search_keyword": "USB rechargeable bike light", "product_name": "Bike light", "source_title": "Source", "source_url": "https://example.com/product", "image_url": "https://example.com/image.jpg"}],
             "demand_signals": ["Signal documenté"],
             "demand_signal_assessments": [{"type": "direct", "markets": ["FR"], "role": "target_market", "metric": "adoption", "value": "documented demand", "source_url": "https://example.com/source", "observed_at": "2026-09-25", "strength": "moderate"}, {"type": "trend", "markets": ["US"], "role": "precursor", "metric": "search_trend", "value": "documented precursor growth", "source_url": "https://example.com/precursor", "observed_at": "2026-09-25", "strength": "moderate"}],
@@ -315,7 +328,8 @@ class ProductIdeaDiscoveryServiceTests(
         self.assertNotIn("additionalProperties", localized)
 
     def test_openai_schema_requires_every_product_idea_property(self):
-        schema = ProductDiscoveryResponse.model_json_schema()
+        from openai.lib._pydantic import to_strict_json_schema
+        schema = to_strict_json_schema(ProductDiscoveryResponse)
         idea_schema = schema["$defs"]["ProductIdea"]
         self.assertEqual(
             set(idea_schema["properties"]),
@@ -325,18 +339,19 @@ class ProductIdeaDiscoveryServiceTests(
     def test_response_accepts_localized_supplier_search_keywords(self):
         data = {
             "name": "Support ordinateur portable pliable",
+            "functional_requirements": make_functional_requirements('Foldable laptop stand', 'Support a laptop ergonomically'),
             "customer_problem": "Améliorer l ergonomie du poste de travail.",
             "target_customer": "Télétravailleurs.",
             "reason_to_study": "Besoin documenté.",
             "countries": ["FR", "ES"],
-            "category_path": ["Informatique", "Ergonomie"],
+            "category_path": ["Informatique", "Ergonomie", "Supports ordinateur"],
             "search_keywords": ["support ordinateur portable"],
             "supplier_search_keywords": ["foldable laptop stand"],
             "supplier_search_keywords_localized": [
                 {
                     "supplier_search_keyword": "foldable laptop stand",
                     "FR": "support ordinateur portable pliable",
-                    "DE": "faltbarer laptopständer",
+                    "BE": "support ordinateur portable pliable",
                     "ES": "soporte plegable para portátil",
                 }
             ],
@@ -346,7 +361,7 @@ class ProductIdeaDiscoveryServiceTests(
             "evidence_sources": [{"title": "Source", "url": "https://example.com/source", "evidence": "Evidence"}],
         }
         idea = ProductIdea.model_validate(data)
-        self.assertEqual(idea.supplier_search_keywords_localized[0].DE, "faltbarer laptopständer")
+        self.assertEqual(idea.supplier_search_keywords_localized[0].BE, "support ordinateur portable pliable")
 
     def test_response_rejects_category_path_deeper_than_three_levels(self):
         with self.assertRaises(ValueError):
@@ -371,14 +386,15 @@ class ProductIdeaDiscoveryServiceTests(
             "ideas": [
                 {
                     "name": f"Idea {i}",
-                    "category_path": ["Maison", "Organisation"],
+                    "functional_requirements": make_functional_requirements('Home organizer', 'Organize household items'),
+                    "category_path": ["Maison", "Organisation", "Rangement"],
                     "customer_problem": "Problem",
                     "target_customer": "Customer",
                     "reason_to_study": "Reason",
                     "countries": ["FR"],
                     "search_keywords": ["keyword"],
                     "supplier_search_keywords": ["supplier keyword"],
-                    "supplier_search_keywords_localized": [{"supplier_search_keyword": "supplier keyword", "FR": "mot cle fournisseur", "DE": "lieferanten schlusselwort", "ES": "palabra clave proveedor"}],
+                    "supplier_search_keywords_localized": [{"supplier_search_keyword": "supplier keyword", "FR": "mot cle fournisseur", "BE": "mot cle fournisseur", "ES": "palabra clave proveedor"}],
                     "visual_references": [
                         {
                             "supplier_search_keyword": "supplier keyword",
@@ -466,14 +482,15 @@ class ProductIdeaDiscoveryServiceTests(
             "ideas": [
                 {
                     "name": f"Bike idea {i}",
-                    "category_path": ["Sport", "Vélo"],
+                    "functional_requirements": make_functional_requirements('Rechargeable bike light', 'Provide cycling visibility'),
+                    "category_path": ["Sport", "Vélo", "Accessoires de securite"],
                     "customer_problem": "Visibility",
                     "target_customer": "Cyclists",
                     "reason_to_study": "Demand",
                     "countries": ["FR"],
                     "search_keywords": ["bike light"],
                     "supplier_search_keywords": ["USB rechargeable bike light"],
-                    "supplier_search_keywords_localized": [{"supplier_search_keyword": "USB rechargeable bike light", "FR": "eclairage velo rechargeable USB", "DE": "USB wiederaufladbares fahrradlicht", "ES": "luz de bicicleta recargable USB"}],
+                    "supplier_search_keywords_localized": [{"supplier_search_keyword": "USB rechargeable bike light", "FR": "eclairage velo rechargeable USB", "BE": "eclairage velo rechargeable USB", "ES": "luz de bicicleta recargable USB"}],
                     "visual_references": [
                         {
                             "supplier_search_keyword": "USB rechargeable bike light",
@@ -498,14 +515,15 @@ class ProductIdeaDiscoveryServiceTests(
     def test_response_accepts_extra_visual_references_when_all_supplier_keywords_are_covered(self):
         data = {
             "name": "Bike light",
+            "functional_requirements": make_functional_requirements('Rechargeable bike light', 'Provide cycling visibility'),
             "customer_problem": "Visibility",
             "target_customer": "Cyclists",
             "reason_to_study": "Demand",
             "countries": ["FR"],
-            "category_path": ["Sport", "Velo"],
+            "category_path": ["Sport", "Velo", "Accessoires de securite"],
             "search_keywords": ["bike light"],
             "supplier_search_keywords": ["USB rechargeable bike light"],
-            "supplier_search_keywords_localized": [{"supplier_search_keyword": "USB rechargeable bike light", "FR": "eclairage velo rechargeable USB", "DE": "USB wiederaufladbares fahrradlicht", "ES": "luz de bicicleta recargable USB"}],
+            "supplier_search_keywords_localized": [{"supplier_search_keyword": "USB rechargeable bike light", "FR": "eclairage velo rechargeable USB", "BE": "eclairage velo rechargeable USB", "ES": "luz de bicicleta recargable USB"}],
             "visual_references": [
                 {"supplier_search_keyword": "USB rechargeable bike light", "product_name": "Bike light", "source_title": "Source 1", "source_url": "https://example.com/product-1", "image_url": "https://example.com/image-1.jpg"},
                 {"supplier_search_keyword": "extra reference", "product_name": "Extra", "source_title": "Source 2", "source_url": "https://example.com/product-2", "image_url": "https://example.com/image-2.jpg"},
@@ -525,10 +543,10 @@ class ProductIdeaDiscoveryServiceTests(
             "target_customer": "Client",
             "reason_to_study": "Raison",
             "countries": ["FR"],
-            "category_path": ["Maison"],
+            "category_path": ["Maison", "Organisation", "Rangement"],
             "search_keywords": ["produit"],
             "supplier_search_keywords": ["product"],
-            "supplier_search_keywords_localized": [{"supplier_search_keyword": "product", "FR": "produit", "DE": "produkt", "ES": "producto"}],
+            "supplier_search_keywords_localized": [{"supplier_search_keyword": "product", "FR": "produit", "BE": "produit", "ES": "producto"}],
             "visual_references": [{"supplier_search_keyword": "product", "product_name": "Product", "source_title": "Source", "source_url": "https://example.com/product", "image_url": "https://example.com/image.jpg"}],
             "demand_signals": ["Signal local"],
             "demand_signal_assessments": [{"type": "direct", "markets": ["FR"], "role": "target_market", "strength": "strong", "metric": "sales", "value": "documented sales", "source_url": "https://example.com/source", "observed_at": "2026-09-28"}],
@@ -543,6 +561,7 @@ class ProductIdeaDiscoveryServiceTests(
             "ideas": [
                 {
                     "name": f"Bike idea {i}",
+                    "functional_requirements": make_functional_requirements('Rechargeable bike light', 'Provide cycling visibility'),
                     "customer_problem": "Visibility",
                     "target_customer": "Cyclists",
                     "reason_to_study": "Demand",
@@ -553,7 +572,7 @@ class ProductIdeaDiscoveryServiceTests(
                         "USB rechargeable bike light",
                         "reflective cycling vest",
                     ],
-                    "supplier_search_keywords_localized": [{"supplier_search_keyword": "USB rechargeable bike light", "FR": "eclairage velo rechargeable USB", "DE": "USB wiederaufladbares fahrradlicht", "ES": "luz de bicicleta recargable USB"}, {"supplier_search_keyword": "reflective cycling vest", "FR": "gilet cycliste reflechissant", "DE": "reflektierende fahrradweste", "ES": "chaleco reflectante ciclismo"}],
+                    "supplier_search_keywords_localized": [{"supplier_search_keyword": "USB rechargeable bike light", "FR": "eclairage velo rechargeable USB", "BE": "eclairage velo rechargeable USB", "ES": "luz de bicicleta recargable USB"}, {"supplier_search_keyword": "reflective cycling vest", "FR": "gilet cycliste reflechissant", "BE": "gilet cycliste reflechissant", "ES": "chaleco reflectante ciclismo"}],
                     "visual_references": [
                         {
                             "supplier_search_keyword": "USB rechargeable bike light",
@@ -596,7 +615,7 @@ class ProductIdeaDiscoveryServiceTests(
             data["demand_signal_assessments"] = [{"type": "contextual", "markets": ["International"], "role": "precursor", "strength": "weak", "metric": "catalog_presence", "value": "Product exists", "source_url": "https://example.com", "observed_at": "2026-09-25"}]
             with self.assertRaises(ValidationError):
                 original(data)
-        data = {"name": "Produit test", "category_path": ["Maison"], "customer_problem": "Besoin", "target_customer": "Client", "reason_to_study": "Etude", "countries": ["FR"], "search_keywords": ["produit"], "supplier_search_keywords": ["product"], "supplier_search_keywords_localized": [{"supplier_search_keyword": "product", "FR": "produit", "DE": "produkt", "ES": "producto"}], "visual_references": [{"supplier_search_keyword": "product", "product_name": "Product", "source_title": "Source", "source_url": "https://example.com/product", "image_url": "https://example.com/image.jpg"}], "demand_signals": ["Signal faible"], "evidence_sources": [{"title": "Source", "url": "https://example.com", "evidence": "Presence catalogue"}]}
+        data = {"name": "Produit test", "category_path": ["Maison", "Organisation", "Rangement"], "customer_problem": "Besoin", "target_customer": "Client", "reason_to_study": "Etude", "countries": ["FR"], "search_keywords": ["produit"], "supplier_search_keywords": ["product"], "supplier_search_keywords_localized": [{"supplier_search_keyword": "product", "FR": "produit", "BE": "produit", "ES": "producto"}], "visual_references": [{"supplier_search_keyword": "product", "product_name": "Product", "source_title": "Source", "source_url": "https://example.com/product", "image_url": "https://example.com/image.jpg"}], "demand_signals": ["Signal faible"], "evidence_sources": [{"title": "Source", "url": "https://example.com", "evidence": "Presence catalogue"}]}
         validate_with_weak_precursor(data)
 
     def test_demand_signal_rejects_invalid_source_url(self):

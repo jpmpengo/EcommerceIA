@@ -232,7 +232,7 @@ class ProductIdeaNightlyOrchestratorServiceTests(TestCase):
         analysis_service.run.side_effect = analyze
         counter = [0]
 
-        def generate():
+        def generate(max_ideas=5):
             counter[0] += 1
             ProductIdea.objects.create(
                 name=f"Generation {counter[0]}",
@@ -255,7 +255,7 @@ class ProductIdeaNightlyOrchestratorServiceTests(TestCase):
         self.assertEqual(analysis_service.run.call_count, 3)
         self.assertEqual(len(set(result["succeeded_ids"])), 3)
 
-    def test_stops_after_five_recommended_opportunities(self):
+    def test_continues_beyond_five_recommended_opportunities(self):
         from decimal import Decimal
         from unittest.mock import patch
         from product_intelligence.models import ProductOpportunity, OpportunityAIRecommendation
@@ -264,7 +264,7 @@ class ProductIdeaNightlyOrchestratorServiceTests(TestCase):
         selection_service.select.side_effect = lambda idea, **kwargs: idea
         analysis_service = Mock()
 
-        def generate():
+        def generate(max_ideas=5):
             ProductIdea.objects.create(
                 name="Generation test",
                 customer_problem="Probleme",
@@ -303,9 +303,9 @@ class ProductIdeaNightlyOrchestratorServiceTests(TestCase):
                 analysis_service=analysis_service,
             )
 
-        self.assertEqual(generation_mock.call_count, 1)
-        self.assertEqual(len(result["generated_idea_ids"]), 1)
-        self.assertEqual(len(result["recommendation_reports"]), 5)
+        self.assertEqual(generation_mock.call_count, 3)
+        self.assertEqual(len(result["generated_idea_ids"]), 3)
+        self.assertEqual(len(result["recommendation_reports"]), 15)
         self.assertEqual(len(result["failures"]), 0)
 
     def test_generates_ideas_when_none_are_proposed(self):

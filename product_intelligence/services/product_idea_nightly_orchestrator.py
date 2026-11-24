@@ -128,12 +128,7 @@ class ProductIdeaNightlyOrchestratorService:
             for report in analysis_reports:
                 cycle_opportunity_ids.update(report.get("processed_opportunity_ids", []))
 
-            recommended_count = ProductOpportunity.objects.filter(
-                pk__in=cycle_opportunity_ids,
-                status="review",
-                ai_recommendation__decision="recommend",
-            ).count()
-            if idea_id is not None or recommended_count >= 5:
+            if idea_id is not None:
                 break
             if ProductIdea.objects.filter(status__in=["proposed", "selected"]).exclude(pk__in=processed_idea_ids).exists():
                 continue

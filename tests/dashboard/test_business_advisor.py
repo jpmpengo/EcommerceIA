@@ -121,9 +121,9 @@ class BusinessAdvisorTests(TestCase):
 
     '''
     Règle métier :
-            Le Dashboard ne doit jamais afficher plus de trois opportunités prioritaires.
+            Le Dashboard doit afficher toutes les opportunités prioritaires.
     '''
-    def test_business_brief_limits_top_opportunities_to_three(self):
+    def test_business_brief_returns_all_top_opportunities(self):
 
         for i in range(3):
             ProductOpportunity.objects.create(
@@ -148,7 +148,7 @@ class BusinessAdvisorTests(TestCase):
 
         self.assertEqual(
             len(brief["top_opportunities"]),
-            3,
+            4,
         )
 
     '''

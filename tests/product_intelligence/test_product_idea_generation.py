@@ -25,14 +25,15 @@ class ProductIdeaGenerationServiceTests(
             "ideas": [
                 {
                     "name": f"Idea {number}",
+                    "functional_requirements": {'product_description': 'Test product', 'essential_functions': ['Provide the expected customer benefit'], 'technical_constraints': [], 'optional_features': [], 'acceptable_alternatives': [], 'exclusion_criteria': []},
                     "customer_problem": "Problem",
                     "target_customer": "Customer",
                     "reason_to_study": "Reason",
                     "countries": ["FR"],
-                    "category_path": ["Maison"],
+                    "category_path": [['Maison', 'Organisation', 'Rangement'], ['Jardin', 'Entretien', 'Outillage'], ['Sport', 'Accessoires', 'Entrainement'], ['Informatique', 'Ergonomie', 'Equipements'], ['Animaux', 'Confort', 'Habitat']][number - 1],
                     "search_keywords": ["keyword"],
                     "supplier_search_keywords": ["supplier keyword"],
-                    "supplier_search_keywords_localized": [{"supplier_search_keyword": "supplier keyword", "FR": "mot cle", "DE": "stichwort", "ES": "palabra"}],
+                    "supplier_search_keywords_localized": [{"supplier_search_keyword": "supplier keyword", "FR": "mot cle", "BE": "mot cle", "ES": "palabra"}],
                     "visual_references": [{"supplier_search_keyword": "supplier keyword", "product_name": "Product", "source_title": "Source", "source_url": "https://example.com/product", "image_url": "https://example.com/image.jpg"}],
                     "demand_signals": ["Signal"],
                     "demand_signal_assessments": [{"type": "trend", "markets": ["US"], "role": "precursor", "strength": "strong", "metric": "search_trend", "value": "growth", "source_url": "https://example.com/source", "observed_at": date(2026, 9, 20)}],
@@ -48,12 +49,13 @@ class ProductIdeaGenerationServiceTests(
 
 
     @patch.object(ProductIdeaGenerationService, "_build_discovery_service")
-    def test_generation_completes_three_ideas_to_five_with_two_discoveries(self, mock_build):
+    def test_generation_accepts_three_qualified_ideas(self, mock_build):
         from unittest.mock import MagicMock
 
         def idea(number):
             return {
                 "name": f"Idee {number}",
+                "functional_requirements": {'product_description': 'Test product', 'essential_functions': ['Provide the expected customer benefit'], 'technical_constraints': [], 'optional_features': [], 'acceptable_alternatives': [], 'exclusion_criteria': []},
                 "customer_problem": "Probleme",
                 "target_customer": "Client",
                 "reason_to_study": "Raison",
@@ -61,7 +63,7 @@ class ProductIdeaGenerationServiceTests(
                 "category_path": [["Maison", "Organisation"], ["Jardin", "Entretien"], ["Loisirs", "Accessoires"], ["Cuisine", "Preparation"], ["Animaux", "Confort"]][number - 1],
                 "search_keywords": [f"produit {number}"],
                 "supplier_search_keywords": [f"supplier keyword {number}"],
-                "supplier_search_keywords_localized": [{"supplier_search_keyword": f"supplier keyword {number}", "FR": "mot cle", "DE": "stichwort", "ES": "palabra"}],
+                "supplier_search_keywords_localized": [{"supplier_search_keyword": f"supplier keyword {number}", "FR": "mot cle", "BE": "mot cle", "ES": "palabra"}],
                 "visual_references": [{"supplier_search_keyword": f"supplier keyword {number}", "product_name": "Produit", "source_title": "Source", "source_url": "https://example.com/product", "image_url": "https://example.com/image.jpg"}],
                 "demand_signals": ["Signal"],
                 "demand_signal_assessments": [{"type": "trend", "markets": ["US"], "role": "precursor", "strength": "strong", "metric": "search_trend", "value": "growth", "source_url": "https://example.com/source", "observed_at": "2026-09-28"}],
@@ -76,9 +78,9 @@ class ProductIdeaGenerationServiceTests(
 
         generated = ProductIdeaGenerationService.generate(model="test-model")
 
-        self.assertEqual(generated, 5)
-        self.assertEqual(ProductIdea.objects.count(), 5)
-        self.assertEqual(discovery.discover.call_count, 2)
+        self.assertEqual(generated, 3)
+        self.assertEqual(ProductIdea.objects.count(), 3)
+        self.assertEqual(discovery.discover.call_count, 1)
 
     def test_normalizes_observed_at_date_for_json_storage(self):
         from datetime import date
@@ -163,6 +165,7 @@ class ProductIdeaGenerationServiceTests(
                     "name": (
                         f"Idée {number}"
                     ),
+                    "functional_requirements": {'product_description': 'Test product', 'essential_functions': ['Provide the expected customer benefit'], 'technical_constraints': [], 'optional_features': [], 'acceptable_alternatives': [], 'exclusion_criteria': []},
                     "customer_problem": (
                         f"Problème {number}."
                     ),
@@ -190,14 +193,11 @@ class ProductIdeaGenerationServiceTests(
                         {
                             "supplier_search_keyword": f"supplier keyword {number}",
                             "FR": f"mot fournisseur {number}",
-                            "DE": f"lieferantenwort {number}",
+                            "BE": f"mot fournisseur {number}",
                             "ES": f"palabra proveedor {number}",
                         }
                     ],
-                    "category_path": [
-                        "Maison",
-                        "Organisation",
-                    ],
+                    "category_path": [['Maison', 'Organisation', 'Rangement'], ['Jardin', 'Entretien', 'Outillage'], ['Sport', 'Accessoires', 'Entrainement'], ['Informatique', 'Ergonomie', 'Equipements'], ['Animaux', 'Confort', 'Habitat']][number - 1],
                     "visual_references": [
                         {
                             "supplier_search_keyword": (
@@ -297,7 +297,7 @@ class ProductIdeaGenerationServiceTests(
             first_idea.supplier_search_keywords_localized,
             {
                 "FR": {"supplier keyword 1": "mot fournisseur 1"},
-                "DE": {"supplier keyword 1": "lieferantenwort 1"},
+                "BE": {"supplier keyword 1": "mot fournisseur 1"},
                 "ES": {"supplier keyword 1": "palabra proveedor 1"},
             },
         )
@@ -314,6 +314,7 @@ class ProductIdeaGenerationServiceTests(
             [
                 "Maison",
                 "Organisation",
+                "Rangement",
             ],
         )
 
@@ -394,7 +395,7 @@ class ProductIdeaGenerationServiceTests(
         ProductIdeaGenerationService,
         "_build_discovery_service",
     )
-    def test_generate_rejects_incomplete_result(
+    def test_generate_rejects_more_than_five_ideas(
         self,
         mock_build,
     ):
@@ -408,6 +409,8 @@ class ProductIdeaGenerationServiceTests(
                     "name": (
                         f"Idée {number}"
                     ),
+                    "category_path": [['Maison', 'Organisation', 'Rangement'], ['Jardin', 'Entretien', 'Outillage'], ['Sport', 'Accessoires', 'Entrainement'], ['Informatique', 'Ergonomie', 'Equipements'], ['Animaux', 'Confort', 'Habitat'], ['Cuisine', 'Preparation', 'Ustensiles']][number - 1],
+                    "functional_requirements": {'product_description': 'Test product', 'essential_functions': ['Provide the expected customer benefit'], 'technical_constraints': [], 'optional_features': [], 'acceptable_alternatives': [], 'exclusion_criteria': []},
                     "customer_problem": (
                         f"Problème {number}."
                     ),
@@ -426,7 +429,7 @@ class ProductIdeaGenerationServiceTests(
                 }
                 for number in range(
                     1,
-                    5,
+                    7,
                 )
             ],
         }
@@ -435,7 +438,7 @@ class ProductIdeaGenerationServiceTests(
             ValueError,
             (
                 "OpenAI doit proposer "
-                "exactement cinq idées."
+                "au maximum cinq idées."
             ),
         ):
             ProductIdeaGenerationService.generate()
@@ -449,6 +452,7 @@ class ProductIdeaGenerationServiceTests(
     def test_save_ideas_persists_rejected_sales_growth_with_zero_score(self, mock_verifier):
         mock_verifier.return_value.verify.return_value.is_verified = False
         idea = {
+            'functional_requirements': {'product_description': 'Test product', 'essential_functions': ['Provide the expected customer benefit'], 'technical_constraints': [], 'optional_features': [], 'acceptable_alternatives': [], 'exclusion_criteria': []},
             'name': 'Test rejected growth', 'customer_problem': 'Problem', 'target_customer': 'Customer', 'reason_to_study': 'Reason', 'countries': ['FR'], 'category_path': ['Maison'], 'search_keywords': [], 'supplier_search_keywords': [], 'supplier_search_keywords_localized': [], 'visual_references': [], 'demand_signals': [], 'evidence_sources': [],
             'demand_signal_assessments': [{'type': 'direct', 'markets': ['US'], 'role': 'precursor', 'strength': 'strong', 'metric': 'sales_growth', 'value': 'Sales rose 149%', 'source_url': 'https://example.com/source'}],
         }
@@ -461,6 +465,7 @@ class ProductIdeaGenerationServiceTests(
     def test_save_ideas_persists_unverified_search_trend_with_zero_score(self, mock_verifier):
         mock_verifier.return_value.verify.return_value.is_verified = False
         idea = {
+            'functional_requirements': {'product_description': 'Test product', 'essential_functions': ['Provide the expected customer benefit'], 'technical_constraints': [], 'optional_features': [], 'acceptable_alternatives': [], 'exclusion_criteria': []},
             'name': 'Test unverified trend', 'customer_problem': 'Problem', 'target_customer': 'Customer', 'reason_to_study': 'Reason', 'countries': ['FR'], 'category_path': ['Maison'], 'search_keywords': [], 'supplier_search_keywords': [], 'supplier_search_keywords_localized': [], 'visual_references': [], 'demand_signals': [], 'evidence_sources': [],
             'demand_signal_assessments': [{'type': 'direct', 'markets': ['US'], 'role': 'precursor', 'strength': 'strong', 'metric': 'search_trend', 'value': 'documented growth', 'source_url': 'https://example.com/source'}],
         }
