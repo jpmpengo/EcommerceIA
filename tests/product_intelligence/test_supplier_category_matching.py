@@ -133,3 +133,23 @@ class SupplierCategoryMatchingServiceTests(
     def test_rejects_unrelated_foot_heating_pad(self):
         service = SupplierCategoryMatchingService()
         self.assertFalse(service.is_relevant(product_name="Office Foot-heating Pad For Warmth Under The Desk", search_keyword="compact under desk walking pad treadmill"))
+
+
+class SupplierLexicalCriteriaTests(__import__('unittest').TestCase):
+    def setUp(self):
+        self.service = SupplierCategoryMatchingService()
+        self.criteria = dict(preselection_groups=[['pad', 'pads'], ['menstrual', 'period']], ranking_terms=['reusable', 'washable'])
+
+    def test_relevant_menstrual_product(self):
+        self.assertTrue(self.service.is_relevant('Washable Menstrual Pads', 'reusable menstrual pads', lexical_criteria=self.criteria))
+
+    def test_reject_pet_product(self):
+        self.assertFalse(self.service.is_relevant('Reusable Pet Changing Pads', 'reusable menstrual pads', lexical_criteria=self.criteria))
+
+    def test_accept_synonym(self):
+        self.assertTrue(self.service.is_relevant('Washable Period Pads', 'reusable menstrual pads', lexical_criteria=self.criteria))
+
+    def test_ranking_score(self):
+        self.assertEqual(self.service.ranking_score('Reusable Washable Menstrual Pads', self.criteria), 2)
+        self.assertEqual(self.service.ranking_score('Washable Menstrual Pads', self.criteria), 1)
+        self.assertEqual(self.service.ranking_score('Menstrual Pads', self.criteria), 0)

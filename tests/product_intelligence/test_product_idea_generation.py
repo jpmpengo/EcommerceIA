@@ -166,6 +166,7 @@ class ProductIdeaGenerationServiceTests(
                         f"Idée {number}"
                     ),
                     "functional_requirements": {'product_description': 'Test product', 'essential_functions': ['Provide the expected customer benefit'], 'technical_constraints': [], 'optional_features': [], 'acceptable_alternatives': [], 'exclusion_criteria': []},
+                    "supplier_lexical_criteria": {'preselection_groups': [['organizer', 'storage']], 'ranking_terms': ['compact', 'foldable']},
                     "customer_problem": (
                         f"Problème {number}."
                     ),
@@ -292,6 +293,8 @@ class ProductIdeaGenerationServiceTests(
             .order_by("id")
             .first()
         )
+
+        self.assertEqual(first_idea.supplier_lexical_criteria, {'preselection_groups': [['organizer', 'storage']], 'ranking_terms': ['compact', 'foldable']})
 
         self.assertEqual(
             first_idea.supplier_search_keywords_localized,

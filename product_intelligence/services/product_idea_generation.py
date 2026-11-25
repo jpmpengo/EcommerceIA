@@ -226,6 +226,7 @@ class ProductIdeaGenerationService:
                     target_customer=idea["target_customer"],
                     reason_to_study=idea["reason_to_study"],
                     functional_requirements=idea["functional_requirements"],
+                    supplier_lexical_criteria=idea.get("supplier_lexical_criteria", {}),
                     countries=idea["countries"],
                     category_path=idea["category_path"],
                     search_keywords=idea["search_keywords"],

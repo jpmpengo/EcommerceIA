@@ -79,6 +79,11 @@ class CJSupplierSearcher:
         self._functional_decision_cache.clear()
         self._functional_technical_failures.clear()
         supplier_keywords = self._collect_search_keywords(product_idea)
+        if getattr(product_idea, "supplier_lexical_criteria", None) and self.functional_matching_service is not None:
+            candidates = self._collect_all_candidates(supplier_keywords, "CN")
+            offers = self._search(keyword=supplier_keywords[0], product_idea=product_idea, country_code="CN", collected_candidates=candidates) if supplier_keywords else []
+            self._log_global_functional_summary(offers)
+            return offers
 
         offers = []
         seen_product_ids = set()
@@ -145,6 +150,11 @@ class CJSupplierSearcher:
         self._functional_decision_cache.clear()
         self._functional_technical_failures.clear()
         supplier_keywords = self._collect_search_keywords(product_idea)
+        if getattr(product_idea, "supplier_lexical_criteria", None) and self.functional_matching_service is not None:
+            candidates = self._collect_all_candidates(supplier_keywords, country_code)
+            offers = self._search(keyword=supplier_keywords[0], product_idea=product_idea, country_code=country_code, collected_candidates=candidates) if supplier_keywords else []
+            self._log_global_functional_summary(offers)
+            return offers
 
         offers = []
         seen_product_ids = set()
@@ -250,7 +260,7 @@ class CJSupplierSearcher:
                 logging.getLogger(__name__).warning("Qualification fonctionnelle CJ : %s candidats en %.2f secondes (echec)", len(batch), time.perf_counter() - started_at)
                 import logging
                 logging.getLogger(__name__).warning("Qualification fonctionnelle CJ indisponible : %s", exc)
-                result = {"results": [{"candidate_id": item["candidate_id"], "decision": "reject", "reason": "Qualification fonctionnelle indisponible", "missing_features": []} for item in batch]}
+                result = {"results": [{"candidate_id": item["candidate_id"], "decision": "uncertain", "reason": "Qualification fonctionnelle indisponible", "missing_features": []} for item in batch]}
             cache.update({str(item["candidate_id"]): item for item in result["results"]})
         decisions={item["candidate_id"]: cache[item["candidate_id"]] for item in items}
         from collections import Counter
@@ -263,6 +273,7 @@ class CJSupplierSearcher:
     def _rank_candidates(self, candidates, keyword, alternative_keywords=None, product_idea=None):
         if self.category_matching_service is None:
             return list(candidates)
+        lexical_criteria = getattr(product_idea, "supplier_lexical_criteria", None) or {}
         matched = []
         unmatched = []
         for product in candidates:
@@ -271,10 +282,14 @@ class CJSupplierSearcher:
             if not (name.strip() or description.strip()):
                 matched.append(product)
                 continue
-            if self.category_matching_service.is_relevant(product_name=name + " " + description, search_keyword=keyword, alternative_keywords=alternative_keywords or []):
+            if self.category_matching_service.is_relevant(product_name=name + " " + description, search_keyword=keyword, alternative_keywords=alternative_keywords or [], **(dict(lexical_criteria=lexical_criteria) if lexical_criteria else {})):
                 matched.append(product)
             else:
                 unmatched.append(product)
+        if product_idea is not None and self.functional_matching_service is not None:
+            if lexical_criteria:
+                matched.sort(key=lambda product: self.category_matching_service.ranking_score(str(product.get("nameEn") or "") + " " + str(product.get("description") or ""), lexical_criteria), reverse=True)
+            return matched
         if not unmatched or self.semantic_matching_service is None:
             return matched + unmatched
         remaining_unmatched = []
@@ -295,6 +310,53 @@ class CJSupplierSearcher:
         ranked = sorted(zip(scores, all_candidates), key=lambda item: item[0] if item[0] is not None else -1, reverse=True)
         return [dict(product, _semantic_selected=True) for score, product in ranked if score is not None and score >= 0.55] + [product for score, product in ranked if score is None or score < 0.55]
 
+    def _collect_all_candidates(self, supplier_keywords, country_code=None):
+        unique_candidates = {}
+        for index, keyword in enumerate(supplier_keywords):
+            if index > 0 and self.sleep_func is not None and self.request_delay > 0:
+                self.sleep_func(self.request_delay)
+            for candidate in self._collect_candidates(keyword, country_code):
+                product_id = candidate.get("id") or candidate.get("pid")
+                if product_id:
+                    unique_candidates.setdefault(str(product_id), candidate)
+        return list(unique_candidates.values())
+
+    def _collect_candidates(self, keyword, country_code=None):
+        candidates = []
+        search_kwargs = {
+            "keyword": keyword,
+        }
+
+        if country_code:
+            search_kwargs["country_code"] = (
+                country_code
+            )
+
+        page = 0
+        total_pages = 1
+        while page < total_pages:
+            page += 1
+            if page > 1:
+                search_kwargs["page"] = page
+                if self.sleep_func is not None and self.request_delay > 0:
+                    self.sleep_func(self.request_delay)
+
+            result = self.client.search_products(**search_kwargs, include_pagination=True)
+            if not isinstance(result, dict):
+                raise RuntimeError(f"Recherche CJ interrompue a la page {page}")
+
+            if page == 1:
+                try:
+                    total_pages = max(1, int(result["total_pages"]))
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise RuntimeError("Pagination CJ indisponible") from exc
+
+            products = result.get("products")
+            if not isinstance(products, list):
+                raise RuntimeError(f"Resultats CJ invalides a la page {page}")
+            candidates.extend(products)
+        return candidates
+
     def _search(
         self,
         keyword,
@@ -304,6 +366,7 @@ class CJSupplierSearcher:
         seen_product_ids=None,
         country_code=None,
         alternative_keywords=None,
+        collected_candidates=None,
     ):
         offers = []
         candidates = []
@@ -320,40 +383,15 @@ class CJSupplierSearcher:
         if seen_product_ids is None:
             seen_product_ids = set()
 
-        search_kwargs = {
-            "keyword": keyword,
-        }
+        candidates = self._collect_candidates(keyword, country_code) if collected_candidates is None else list(collected_candidates)
 
-        if country_code:
-            search_kwargs["country_code"] = (
-                country_code
-            )
-
-        page = 0
-        while page < self.max_pages:
-            page += 1
-            if page > 1:
-                search_kwargs["page"] = page
-                if self.sleep_func is not None and self.request_delay > 0:
-                    self.sleep_func(self.request_delay)
-
-            products = self.client.search_products(
-                **search_kwargs
-            )
-
-            if not products:
-                break
-
-            candidates.extend(products)
-            if len(products) < 100:
-                break
 
         if product_idea is not None and self.category_matching_service is not None:
             candidates = self._rank_candidates(candidates, keyword, alternative_keywords, product_idea=product_idea)
 
         if product_idea is not None and self.functional_matching_service is not None:
             available = [candidate for candidate in candidates if (candidate.get("id") or candidate.get("pid")) not in seen_product_ids]
-            candidates = available[:20]
+            candidates = available[:50] if collected_candidates is not None else available[:20]
         functional_decisions = {}
         functional_batch_size = 10
 

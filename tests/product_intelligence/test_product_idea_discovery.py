@@ -282,6 +282,7 @@ class ProductIdeaDiscoveryServiceTests(
         data = {
             "name": "Support ergonomique pour ordinateur portable",
             "functional_requirements": make_functional_requirements('Foldable laptop stand', 'Support a laptop ergonomically'),
+            "supplier_lexical_criteria": {'preselection_groups': [['laptop', 'notebook'], ['stand', 'holder']], 'ranking_terms': ['foldable', 'adjustable']},
             "customer_problem": "Améliorer le confort de travail.",
             "target_customer": "Télétravailleurs.",
             "reason_to_study": "Signaux internationaux documentés.",
@@ -304,6 +305,7 @@ class ProductIdeaDiscoveryServiceTests(
         data = {
             "name": "Éclairage rechargeable pour vélo",
             "functional_requirements": make_functional_requirements('Rechargeable bike light', 'Provide cycling visibility'),
+            "supplier_lexical_criteria": {'preselection_groups': [['bike', 'bicycle', 'cycling'], ['light', 'lamp']], 'ranking_terms': ['rechargeable', 'USB']},
             "customer_problem": "Être visible à vélo.",
             "target_customer": "Cyclistes urbains.",
             "reason_to_study": "Besoin documenté.",
@@ -340,6 +342,7 @@ class ProductIdeaDiscoveryServiceTests(
         data = {
             "name": "Support ordinateur portable pliable",
             "functional_requirements": make_functional_requirements('Foldable laptop stand', 'Support a laptop ergonomically'),
+            "supplier_lexical_criteria": {'preselection_groups': [['laptop', 'notebook'], ['stand', 'holder']], 'ranking_terms': ['foldable', 'adjustable']},
             "customer_problem": "Améliorer l ergonomie du poste de travail.",
             "target_customer": "Télétravailleurs.",
             "reason_to_study": "Besoin documenté.",
@@ -387,6 +390,7 @@ class ProductIdeaDiscoveryServiceTests(
                 {
                     "name": f"Idea {i}",
                     "functional_requirements": make_functional_requirements('Home organizer', 'Organize household items'),
+                    "supplier_lexical_criteria": {'preselection_groups': [['organizer', 'storage']], 'ranking_terms': ['home', 'compact']},
                     "category_path": ["Maison", "Organisation", "Rangement"],
                     "customer_problem": "Problem",
                     "target_customer": "Customer",
@@ -483,6 +487,7 @@ class ProductIdeaDiscoveryServiceTests(
                 {
                     "name": f"Bike idea {i}",
                     "functional_requirements": make_functional_requirements('Rechargeable bike light', 'Provide cycling visibility'),
+                    "supplier_lexical_criteria": {'preselection_groups': [['bike', 'bicycle', 'cycling'], ['light', 'lamp']], 'ranking_terms': ['rechargeable', 'USB']},
                     "category_path": ["Sport", "Vélo", "Accessoires de securite"],
                     "customer_problem": "Visibility",
                     "target_customer": "Cyclists",
@@ -516,6 +521,7 @@ class ProductIdeaDiscoveryServiceTests(
         data = {
             "name": "Bike light",
             "functional_requirements": make_functional_requirements('Rechargeable bike light', 'Provide cycling visibility'),
+            "supplier_lexical_criteria": {'preselection_groups': [['bike', 'bicycle', 'cycling'], ['light', 'lamp']], 'ranking_terms': ['rechargeable', 'USB']},
             "customer_problem": "Visibility",
             "target_customer": "Cyclists",
             "reason_to_study": "Demand",
@@ -562,6 +568,7 @@ class ProductIdeaDiscoveryServiceTests(
                 {
                     "name": f"Bike idea {i}",
                     "functional_requirements": make_functional_requirements('Rechargeable bike light', 'Provide cycling visibility'),
+                    "supplier_lexical_criteria": {'preselection_groups': [['bike', 'bicycle', 'cycling'], ['light', 'lamp']], 'ranking_terms': ['rechargeable', 'USB']},
                     "customer_problem": "Visibility",
                     "target_customer": "Cyclists",
                     "reason_to_study": "Demand",

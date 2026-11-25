@@ -20,12 +20,12 @@ class CJSupplierSearcherTests(
         supplier = Mock()
         client = Mock()
 
-        client.search_products.return_value = [
+        client.search_products.return_value = {"products": [
             {
                 "id": "P1",
                 "nameEn": "Wireless Charger",
             },
-        ]
+        ], "total_pages": 1, "total_records": None}
 
         client.get_product_detail.return_value = {
             "id": "P1",
@@ -78,7 +78,7 @@ class CJSupplierSearcherTests(
         )
 
         client.search_products.assert_called_once_with(
-            keyword="Wireless Charger",
+            keyword="Wireless Charger", include_pagination=True,
         )
 
         client.get_product_detail.assert_called_once_with(
@@ -127,14 +127,14 @@ class CJSupplierSearcherTests(
         supplier = Mock()
         client = Mock()
 
-        client.search_products.return_value = [
+        client.search_products.return_value = {"products": [
             {
                 "id": "P1",
                 "nameEn": (
                     "Ergonomic Laptop Stand"
                 ),
             },
-        ]
+        ], "total_pages": 1, "total_records": None}
 
         client.get_product_detail.return_value = {
             "id": "P1",
@@ -194,7 +194,7 @@ class CJSupplierSearcherTests(
             keyword=(
                 "ergonomic office accessories"
             ),
-            country_code="CN",
+            country_code="CN", include_pagination=True,
         )
 
         offer_service.create_offer_from_variant.assert_called_once_with(
@@ -227,11 +227,11 @@ class CJSupplierSearcherTests(
 
         client = Mock()
 
-        client.search_products.return_value = [
+        client.search_products.return_value = {"products": [
             {
                 "id": "P1",
             },
-        ]
+        ], "total_pages": 1, "total_records": None}
 
         client.get_product_detail.return_value = {
             "id": "P1",
@@ -300,11 +300,11 @@ class CJSupplierSearcherTests(
 
         client = Mock()
 
-        client.search_products.return_value = [
+        client.search_products.return_value = {"products": [
             {
                 "id": "P1",
             },
-        ]
+        ], "total_pages": 1, "total_records": None}
 
         client.get_product_detail.return_value = {
             "id": "P1",
@@ -384,6 +384,37 @@ class CJSupplierSearcherTests(
             country_code="CN",
         )
 
+    def test_functional_error_is_uncertain(self):
+        matching = Mock()
+        matching.compare.side_effect = RuntimeError("OpenAI unavailable")
+        searcher = CJSupplierSearcher(client=Mock(), supplier=Mock(), offer_service=Mock(), functional_matching_service=matching)
+        searcher._functional_decision_cache = {}
+        searcher._build_functional_candidate = Mock(return_value={"candidate_id": "P1"})
+        decisions = searcher._classify_functional_candidates(Mock(), [{"id": "P1"}])
+        self.assertEqual(decisions["P1"]["decision"], "uncertain")
+        self.assertEqual(decisions["P1"]["reason"], "Qualification fonctionnelle indisponible")
+        matching.compare.assert_called_once()
+
+    def test_unrelated_candidate_never_reaches_openai(self):
+        idea = Mock()
+        idea.name = "Rangements modulaires"
+        idea.supplier_search_keywords = ["space saving storage organizer"]
+        idea.search_keywords = []
+        client = Mock()
+        client.search_products.return_value = {"products": [{"id": "P1", "nameEn": "Fake Hair Canvas Head Mold"}], "total_pages": 1, "total_records": None}
+        client.get_product_detail.return_value = {"id": "P1"}
+        client.get_product_variants.return_value = [{"vid": "V1"}]
+        category_matching = Mock()
+        category_matching.is_relevant.return_value = False
+        matching = Mock()
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "reject", "reason": "Unrelated", "missing_features": []}]}
+        offer_service = Mock()
+        searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=offer_service, category_matching_service=category_matching, functional_matching_service=matching)
+        offers = searcher.search_for_idea(product_idea=idea)
+        self.assertEqual(offers, [])
+        matching.compare.assert_not_called()
+        offer_service.create_offer_from_variant.assert_not_called()
+
     def test_functional_matching_selects_second_variant(
         self,
     ):
@@ -395,11 +426,11 @@ class CJSupplierSearcherTests(
 
         client = Mock()
 
-        client.search_products.return_value = [
+        client.search_products.return_value = {"products": [
             {
                 "id": "P1",
             },
-        ]
+        ], "total_pages": 1, "total_records": None}
 
         client.get_product_detail.return_value = {
             "id": "P1",
@@ -493,11 +524,11 @@ class CJSupplierSearcherTests(
 
         client = Mock()
 
-        client.search_products.return_value = [
+        client.search_products.return_value = {"products": [
             {
                 "id": "P1",
             },
-        ]
+        ], "total_pages": 1, "total_records": None}
 
         client.get_product_detail.return_value = {
             "id": "P1",
@@ -575,12 +606,12 @@ class CJSupplierSearcherTests(
         client = Mock()
 
         client.search_products.side_effect = [
-            [],
-            [
+            {"products": [], "total_pages": 1, "total_records": None},
+            {"products": [
                 {
                     "id": "P2",
                 },
-            ],
+            ], "total_pages": 1, "total_records": None},
         ]
 
         client.get_product_detail.return_value = {
@@ -646,12 +677,12 @@ class CJSupplierSearcherTests(
             keyword=(
                 "space saving storage organizer"
             ),
-            country_code="CN",
+            country_code="CN", include_pagination=True,
         )
 
         client.search_products.assert_any_call(
             keyword="stackable storage box",
-            country_code="CN",
+            country_code="CN", include_pagination=True,
         )
 
         self.assertEqual(
@@ -666,7 +697,7 @@ class CJSupplierSearcherTests(
         idea.supplier_search_keywords = ["wireless mouse"]
         idea.supplier_search_keywords_localized = {}
         client = Mock()
-        client.search_products.return_value = []
+        client.search_products.return_value = {"products": [], "total_pages": 1, "total_records": None}
         searcher = CJSupplierSearcher(
             client=client,
             supplier=Mock(),
@@ -678,13 +709,13 @@ class CJSupplierSearcherTests(
 
         client.search_products.assert_called_once_with(
             keyword="wireless mouse",
-            country_code="CN",
+            country_code="CN", include_pagination=True,
         )
         self.assertEqual(offers, [])
 
     def test_search_passes_country_code_to_cj_client(self):
         client = Mock()
-        client.search_products.return_value = []
+        client.search_products.return_value = {"products": [], "total_pages": 1, "total_records": None}
 
         searcher = CJSupplierSearcher(
             client=client,
@@ -699,7 +730,7 @@ class CJSupplierSearcherTests(
 
         client.search_products.assert_called_once_with(
             keyword="wireless mouse",
-            country_code="FR",
+            country_code="FR", include_pagination=True,
         )
 
         self.assertEqual(
@@ -714,11 +745,11 @@ class CJSupplierSearcherTests(
         ]
 
         client = Mock()
-        client.search_products.return_value = [
+        client.search_products.return_value = {"products": [
             {
                 "id": "P-FR",
             },
-        ]
+        ], "total_pages": 1, "total_records": None}
         client.get_product_detail.return_value = {
             "id": "P-FR",
         }
@@ -761,7 +792,7 @@ class CJSupplierSearcherTests(
 
         client.search_products.assert_called_once_with(
             keyword="wireless mouse",
-            country_code="FR",
+            country_code="FR", include_pagination=True,
         )
         self.assertEqual(
             offers,
@@ -774,7 +805,7 @@ class CJSupplierSearcherTests(
         idea.supplier_search_keywords = ["wireless mouse"]
 
         client = Mock()
-        client.search_products.return_value = []
+        client.search_products.return_value = {"products": [], "total_pages": 1, "total_records": None}
 
         searcher = CJSupplierSearcher(
             client=client,
@@ -799,7 +830,7 @@ class CJSupplierSearcherTests(
             "DE": {"foldable laptop stand": "Laptop Stander Faltbar"},
         }
         client = Mock()
-        client.search_products.side_effect = [[], [{"id": "P-DE"}]]
+        client.search_products.side_effect = [{"products": [], "total_pages": 1, "total_records": None}, {"products": [{"id": "P-DE"}], "total_pages": 1, "total_records": None}]
         client.get_product_detail.return_value = {"id": "P-DE"}
         client.normalize_product.return_value = {
             "external_id": "P-DE",
@@ -825,7 +856,7 @@ class CJSupplierSearcherTests(
             "DE": {"foldable laptop stand": "Laptop Stander Faltbar"},
         }
         client = Mock()
-        client.search_products.return_value = []
+        client.search_products.return_value = {"products": [], "total_pages": 1, "total_records": None}
         searcher = CJSupplierSearcher(
             client=client,
             supplier=Mock(),
@@ -849,8 +880,8 @@ class CJSupplierSearcherTests(
 
         client = Mock()
         client.search_products.side_effect = [
-            [],
-            [{"id": "P-DE"}],
+            {"products": [], "total_pages": 1, "total_records": None},
+            {"products": [{"id": "P-DE"}], "total_pages": 1, "total_records": None},
         ]
         client.get_product_detail.return_value = {"id": "P-DE"}
         product = {
@@ -906,9 +937,9 @@ class CJSupplierSearcherTests(
 
         client = Mock()
         client.search_products.side_effect = [
-            [],
-            [],
-            [{"id": "P-ES"}],
+            {"products": [], "total_pages": 1, "total_records": None},
+            {"products": [], "total_pages": 1, "total_records": None},
+            {"products": [{"id": "P-ES"}], "total_pages": 1, "total_records": None},
         ]
         client.get_product_detail.return_value = {"id": "P-ES"}
         product = {
@@ -955,10 +986,10 @@ class CJSupplierSearcherTests(
 
         client = Mock()
         client.search_products.side_effect = [
-            [],
-            [],
-            [],
-            [{"id": "P-RO"}],
+            {"products": [], "total_pages": 1, "total_records": None},
+            {"products": [], "total_pages": 1, "total_records": None},
+            {"products": [], "total_pages": 1, "total_records": None},
+            {"products": [{"id": "P-RO"}], "total_pages": 1, "total_records": None},
         ]
         client.get_product_detail.return_value = {"id": "P-RO"}
         product = {
@@ -1005,8 +1036,8 @@ class CJSupplierSearcherTests(
 
         client = Mock()
         client.search_products.side_effect = [
-            [{"id": "P-FR"}],
-            [{"id": "P-DE"}],
+            {"products": [{"id": "P-FR"}], "total_pages": 1, "total_records": None},
+            {"products": [{"id": "P-DE"}], "total_pages": 1, "total_records": None},
         ]
         client.get_product_detail.side_effect = [
             {"id": "P-FR"},
@@ -1052,7 +1083,7 @@ class CJSupplierSearcherTests(
         idea.supplier_search_keywords = ["wireless mouse"]
 
         client = Mock()
-        client.search_products.return_value = []
+        client.search_products.return_value = {"products": [], "total_pages": 1, "total_records": None}
         sleep_func = Mock()
 
         searcher = CJSupplierSearcher(
@@ -1086,7 +1117,7 @@ class CJSupplierSearcherTests(
             "FR": {"foldable laptop stand": "support ordinateur portable pliable"},
         }
         client = Mock()
-        client.search_products.return_value = []
+        client.search_products.return_value = {"products": [], "total_pages": 1, "total_records": None}
         searcher = CJSupplierSearcher(
             client=client,
             supplier=Mock(),
@@ -1099,7 +1130,7 @@ class CJSupplierSearcherTests(
         )
         client.search_products.assert_called_once_with(
             keyword="foldable laptop stand",
-            country_code="CN",
+            country_code="CN", include_pagination=True,
         )
 
 
@@ -1108,10 +1139,10 @@ class CJSupplierSearcherTests(
         idea.name = "Bicycle accessories"
         idea.supplier_search_keywords = ["USB rechargeable bike light"]
         client = Mock()
-        client.search_products.return_value = []
+        client.search_products.return_value = {"products": [], "total_pages": 1, "total_records": None}
         searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), max_offers=5)
         offers = searcher.search_for_idea_in_country(product_idea=idea, country_code="CN")
-        client.search_products.assert_called_once_with(keyword="USB rechargeable bike light", country_code="CN")
+        client.search_products.assert_called_once_with(keyword="USB rechargeable bike light", country_code="CN", include_pagination=True)
         self.assertEqual(offers, [])
 
     def test_passes_supplier_search_keyword_to_offer_service(self):
@@ -1120,9 +1151,9 @@ class CJSupplierSearcherTests(
         idea.supplier_search_keywords = ["USB rechargeable bike light"]
 
         client = Mock()
-        client.search_products.return_value = [
+        client.search_products.return_value = {"products": [
             {"id": "P1"},
-        ]
+        ], "total_pages": 1, "total_records": None}
         client.get_product_detail.return_value = {
             "id": "P1",
         }
@@ -1170,8 +1201,8 @@ class CJSupplierSearcherTests(
 
         client = Mock()
         client.search_products.side_effect = [
-            [{"id": f"P{i}"} for i in range(1, 6)],
-            [{"id": "P6"}],
+            {"products": [{"id": f"P{i}"} for i in range(1, 6)], "total_pages": 1, "total_records": 5},
+            {"products": [{"id": "P6"}], "total_pages": 1, "total_records": None},
         ]
         client.get_product_detail.side_effect = lambda product_id: {"id": product_id}
         client.normalize_product.side_effect = lambda detail: {
@@ -1195,6 +1226,15 @@ class CJSupplierSearcherTests(
 
         self.assertEqual(len(offers), 5)
         self.assertEqual(client.search_products.call_count, 2)
+
+    def test_search_scans_all_cj_pages(self):
+        client = Mock()
+        client.search_products.side_effect = [dict(products=[dict(id=str(i))], total_pages=4, total_records=4) for i in range(1, 5)]
+        client.get_product_detail.return_value = None
+        searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), max_pages=2, request_delay=0)
+        searcher._search(keyword='telescope')
+        self.assertEqual(client.search_products.call_count, 4)
+        self.assertEqual([c.kwargs.get('page', 1) for c in client.search_products.call_args_list], [1, 2, 3, 4])
 
     def test_complete_cj_data_before_functional_match(self):
         client = Mock()
@@ -1253,3 +1293,27 @@ class CJSupplierSearcherTests(
         result = searcher._classify_functional_candidates(Mock(), [{"id": "P1", "nameEn": "Product", "description": "Same description"}])
         self.assertEqual(result["P1"]["decision"], "uncertain")
         matching.compare.assert_called_once()
+
+
+    def test_global_lexical_search(self):
+        from product_intelligence.services.supplier_category_matching import SupplierCategoryMatchingService
+        idea = Mock()
+        idea.name = 'Menstrual pads'
+        idea.supplier_search_keywords = ['menstrual pads', 'period pads']
+        idea.search_keywords = []
+        idea.supplier_lexical_criteria = dict(preselection_groups=[['pad', 'pads'], ['menstrual', 'period']], ranking_terms=['reusable', 'washable'])
+        p1 = dict(id='P1', nameEn='Menstrual Pads')
+        p2 = dict(id='P2', nameEn='Washable Menstrual Pads')
+        p3 = dict(id='P3', nameEn='Reusable Washable Period Pads')
+        p4 = dict(id='P4', nameEn='Reusable Pet Changing Pads')
+        client = Mock()
+        client.search_products.side_effect = [dict(products=products, total_pages=2, total_records=None) for products in [[p1], [p2], [p2], [p3, p4]]]
+        matching = Mock()
+        searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), category_matching_service=SupplierCategoryMatchingService(), functional_matching_service=matching, request_delay=0)
+        searcher._classify_functional_candidates = Mock(return_value={pid: dict(decision='reject') for pid in ['P1', 'P2', 'P3']})
+        self.assertEqual(searcher.search_for_idea(idea), [])
+        self.assertEqual(client.search_products.call_count, 4)
+        self.assertEqual([c.kwargs.get('page', 1) for c in client.search_products.call_args_list], [1, 2, 1, 2])
+        searcher._classify_functional_candidates.assert_called_once()
+        candidates = searcher._classify_functional_candidates.call_args.args[1]
+        self.assertEqual([p['id'] for p in candidates], ['P3', 'P2', 'P1'])

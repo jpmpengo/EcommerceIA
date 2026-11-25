@@ -302,6 +302,8 @@ class ProductIdea(models.Model):
         ),
     )
 
+    supplier_lexical_criteria = models.JSONField(default=dict, blank=True)
+
     supplier_search_keywords = models.JSONField(
         default=list,
         verbose_name=(

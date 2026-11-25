@@ -92,9 +92,15 @@ class ProductFunctionalRequirements(BaseModel):
     exclusion_criteria: list[str] = Field(default_factory=list)
 
 
+class SupplierLexicalCriteria(BaseModel):
+    preselection_groups: list[list[str]] = Field(min_length=1)
+    ranking_terms: list[str] = Field(default_factory=list)
+
+
 class ProductIdea(BaseModel):
     name: str
     functional_requirements: ProductFunctionalRequirements
+    supplier_lexical_criteria: SupplierLexicalCriteria
 
     category_path: list[str] = Field(
         min_length=3,
@@ -285,6 +291,8 @@ Pour chaque catégorie :
   fonctionnalités et des synonymes commerciaux pertinents ;
   évite les expressions excessivement longues et les mots-clés
   génériques sans rapport avec le produit recherché ;
+- distingue les criteres lexicaux de preselection des criteres lexicaux de classement selon le besoin principal du client. Les criteres de preselection identifient la nature du produit et son usage determinant lorsque celui-ci est necessaire pour eviter les produits hors sujet. Identifie les synonymes et les designations commerciales equivalentes. Les criteres de classement identifient les caracteristiques qui rapprochent un candidat du produit recherche. Ne confonds pas absence d un mot dans une description fournisseur et absence reelle d une fonction. Ne transforme pas systematiquement les exigences fonctionnelles essentielles en mots obligatoires pour la preselection ;
+- renseigne supplier_lexical_criteria avec preselection_groups et ranking_terms. Tous les termes doivent etre en anglais. Chaque groupe de preselection doit contenir au moins un terme non vide. Les termes d un meme groupe sont des synonymes ou des designations equivalentes (OU). Tous les groupes doivent etre satisfaits (ET). Limite les groupes obligatoires au strict necessaire. Les ranking_terms sont des caracteristiques distinctes qui ameliorent le classement sans provoquer de rejet. Evite les synonymes redondants dans ranking_terms. La qualification fonctionnelle finale reste indispensable ;
 - conserve ces supplier_search_keywords en anglais comme référence canonique pour les catalogues internationaux, notamment EPROLO et CJ CN ;
  - fournis aussi supplier_search_keywords_localized : pour chaque mot-cle fournisseur anglais, fournis une variante de recherche locale en FR (francais), BE (francais ou neerlandais selon le contexte) et ES (espagnol), sans remplacer le mot-cle anglais canonique ;
 - fournis des images associées à chaque mot-clé fournisseur ;

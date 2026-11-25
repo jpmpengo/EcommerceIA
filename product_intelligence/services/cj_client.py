@@ -351,6 +351,7 @@ class CJClient:
         keyword,
         country_code=None,
         page=1,
+        include_pagination=False,
     ):
         url = (
             f"{self.BASE_URL}"
@@ -404,6 +405,8 @@ class CJClient:
         content = cj_data.get("content")
 
         if not content:
+            if include_pagination:
+                return dict(products=[], total_pages=cj_data.get('totalPages'), total_records=cj_data.get('totalRecords'))
             return []
 
         first_content = (
@@ -427,6 +430,13 @@ class CJClient:
             list,
         ):
             return []
+
+        if include_pagination:
+            return {
+                "products": product_list,
+                "total_pages": cj_data.get("totalPages"),
+                "total_records": cj_data.get("totalRecords"),
+            }
 
         return product_list
 

@@ -65,12 +65,23 @@ class SupplierCategoryMatchingService:
             or keyword_token.startswith(product_token)
         )
 
+    def ranking_score(self, product_name, lexical_criteria=None):
+        product_tokens = self._tokens(product_name)
+        terms = (lexical_criteria or {}).get("ranking_terms", [])
+        return sum(1 for term in set(terms) if self._tokens(term) and all(any(self._token_matches(p, k) for p in product_tokens) for k in self._tokens(term)))
+
     def is_relevant(
         self,
         product_name,
         search_keyword,
         alternative_keywords=None,
+        lexical_criteria=None,
     ):
+        groups = (lexical_criteria or {}).get("preselection_groups", [])
+        if groups:
+            product_tokens = self._tokens(product_name)
+            return all(any(self._tokens(term) and all(any(self._token_matches(p, k) for p in product_tokens) for k in self._tokens(term)) for term in group) for group in groups)
+
         for alternative_keyword in (alternative_keywords or []):
             if self.is_relevant(
                 product_name=product_name,

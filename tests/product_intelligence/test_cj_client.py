@@ -58,7 +58,8 @@ class CJClientTests(SimpleTestCase):
             http_client.last_params,
             {
                 "page": 1,
-                "size": 20,
+                "size": 100,
+                "features": "enable_description",
                 "keyWord": "wireless charger",
             },
         )
@@ -110,7 +111,8 @@ class CJClientTests(SimpleTestCase):
             http_client.last_params,
             {
                 "page": 1,
-                "size": 20,
+                "size": 100,
+                "features": "enable_description",
                 "keyWord": "wireless mouse",
                 "countryCode": "FR",
             },
@@ -182,6 +184,8 @@ class CJClientTests(SimpleTestCase):
                     "code": 200,
                     "result": True,
                     "data": {
+                        "totalPages": 3,
+                        "totalRecords": 202,
                         "content": [
                             {
                                 "productList": [
@@ -242,6 +246,13 @@ class CJClientTests(SimpleTestCase):
             products[1]["id"],
             "CJ-456",
         )
+
+        result = client.search_products(keyword="wireless charger", include_pagination=True)
+        self.assertEqual(result, dict(products=products, total_pages=3, total_records=202))
+
+        ProductListV2Response.json = lambda self: dict(code=200, result=True, data=dict(content=[], totalPages=0, totalRecords=0))
+        self.assertEqual(client.search_products(keyword="wireless charger"), [])
+        self.assertEqual(client.search_products(keyword="wireless charger", include_pagination=True), dict(products=[], total_pages=0, total_records=0))
 
     def test_search_products_returns_empty_list_when_cj_data_is_none(
         self,
