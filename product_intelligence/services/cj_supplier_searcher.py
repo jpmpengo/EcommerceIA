@@ -289,6 +289,7 @@ class CJSupplierSearcher:
         if product_idea is not None and self.functional_matching_service is not None:
             if lexical_criteria:
                 matched.sort(key=lambda product: self.category_matching_service.ranking_score(str(product.get("nameEn") or "") + " " + str(product.get("description") or ""), lexical_criteria), reverse=True)
+            print(f"CJ PRESELECTION : recus={len(candidates)} retenus={len(matched)} elimines={len(unmatched)}", flush=True)
             return matched
         if not unmatched or self.semantic_matching_service is None:
             return matched + unmatched
@@ -312,13 +313,16 @@ class CJSupplierSearcher:
 
     def _collect_all_candidates(self, supplier_keywords, country_code=None):
         unique_candidates = {}
+        total_collected = 0
         for index, keyword in enumerate(supplier_keywords):
             if index > 0 and self.sleep_func is not None and self.request_delay > 0:
                 self.sleep_func(self.request_delay)
             for candidate in self._collect_candidates(keyword, country_code):
+                total_collected += 1
                 product_id = candidate.get("id") or candidate.get("pid")
                 if product_id:
                     unique_candidates.setdefault(str(product_id), candidate)
+        print(f"CJ COLLECTE GLOBALE : collectes={total_collected} uniques={len(unique_candidates)}", flush=True)
         return list(unique_candidates.values())
 
     def _collect_candidates(self, keyword, country_code=None):
@@ -392,6 +396,7 @@ class CJSupplierSearcher:
         if product_idea is not None and self.functional_matching_service is not None:
             available = [candidate for candidate in candidates if (candidate.get("id") or candidate.get("pid")) not in seen_product_ids]
             candidates = available[:50] if collected_candidates is not None else available[:20]
+            print(f"CJ SELECTION OPENAI : disponibles={len(available)} selectionnes={len(candidates)}", flush=True)
         functional_decisions = {}
         functional_batch_size = 10
 

@@ -113,7 +113,8 @@ class CJClient:
 
             return response
 
-        except httpx.RequestError:
+        except httpx.RequestError as exc:
+            print(f"CJ ERREUR RESEAU GET : type={type(exc).__name__} page={(params or {}).get(chr(112)+chr(97)+chr(103)+chr(101))}", flush=True)
             return None
 
     def _safe_post(
@@ -384,6 +385,7 @@ class CJClient:
         if not self._is_successful_response(
             data
         ):
+            print("CJ ERREUR RECHERCHE :", "HTTP=", getattr(response, "status_code", None), "code=", (data or {}).get("code"), "message=", (data or {}).get("message"), "mot_cle=", keyword, "pays=", country_code, "page=", page, flush=True)
             return []
 
         if not data:
@@ -392,6 +394,7 @@ class CJClient:
         cj_data = data.get("data")
 
         if not cj_data:
+            print('CJ ERREUR STRUCTURE : data absente', keyword, country_code, page, flush=True)
             return []
 
         content = cj_data.get("content")
@@ -400,6 +403,7 @@ class CJClient:
             content,
             list,
         ):
+            print('CJ ERREUR STRUCTURE : content invalide', keyword, country_code, page, flush=True)
             return []
 
         content = cj_data.get("content")
@@ -418,6 +422,7 @@ class CJClient:
             first_content,
             dict,
         ):
+            print('CJ ERREUR STRUCTURE : first_content invalide', keyword, country_code, page, flush=True)
             return []
 
         product_list = first_content.get(
@@ -429,6 +434,7 @@ class CJClient:
             product_list,
             list,
         ):
+            print('CJ ERREUR STRUCTURE : productList invalide', keyword, country_code, page, flush=True)
             return []
 
         if include_pagination:
