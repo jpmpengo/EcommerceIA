@@ -961,6 +961,22 @@ class CJClientTests(SimpleTestCase):
     # NORMALIZE PRODUCT
     # ============================================================
 
+    def test_search_products_recovers_invalid_content(self):
+        for failures in (1, 2, 3):
+            with self.subTest(failures=failures):
+                invalid = Mock()
+                invalid.json.return_value = dict(code=200, result=True, data=dict(content=None))
+                valid = Mock()
+                valid.json.return_value = dict(code=200, result=True, data=dict(content=[dict(productList=[dict(id=123)])], totalPages=60, totalRecords=6000))
+                client = CJClient(access_token='test-token', http_client=Mock())
+                responses = [invalid] * failures + ([valid] if failures < 3 else [])
+                with patch.object(client, '_safe_get', side_effect=responses) as get, patch('product_intelligence.services.cj_client.time.sleep') as sleep:
+                    result = client.search_products('test product', country_code='CN', page=49, include_pagination=True)
+                self.assertEqual(get.call_count, min(failures + 1, 3))
+                self.assertEqual([c.args[0] for c in sleep.call_args_list], [5, 10][:min(failures, 2)])
+                self.assertTrue(all(c == get.call_args_list[0] for c in get.call_args_list))
+                self.assertEqual(result, dict(products=[dict(id=123)], total_pages=60, total_records=6000) if failures < 3 else [])
+
     def test_normalizes_product(self):
         client = CJClient(
             access_token="test-token",

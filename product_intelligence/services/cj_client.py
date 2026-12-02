@@ -399,14 +399,19 @@ class CJClient:
 
         content = cj_data.get("content")
 
-        if not isinstance(
-            content,
-            list,
-        ):
-            print('CJ ERREUR STRUCTURE : content invalide', keyword, country_code, page, flush=True)
-            return []
+        for delay in (5, 10):
+            if isinstance(content, list):
+                break
+            print('CJ NOUVELLE TENTATIVE :', keyword, country_code, page, type(content).__name__, repr(content)[:200], delay, flush=True)
+            time.sleep(delay)
+            response = self._safe_get(url, params=params, headers=self._headers())
+            data = self._safe_json(response) if response is not None else None
+            cj_data = data.get('data') if self._is_successful_response(data) else None
+            content = cj_data.get('content') if isinstance(cj_data, dict) else None
 
-        content = cj_data.get("content")
+        if not isinstance(content, list):
+            print('CJ ERREUR STRUCTURE : content invalide apres tentatives', keyword, country_code, page, type(content).__name__, repr(content)[:200], flush=True)
+            return []
 
         if not content:
             if include_pagination:
