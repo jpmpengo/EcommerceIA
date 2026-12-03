@@ -81,7 +81,7 @@ class CJSupplierSearcher:
         supplier_keywords = self._collect_search_keywords(product_idea)
         if getattr(product_idea, "supplier_lexical_criteria", None) and self.functional_matching_service is not None:
             candidates = self._collect_all_candidates(supplier_keywords, "CN")
-            offers = self._search(keyword=supplier_keywords[0], product_idea=product_idea, country_code="CN", collected_candidates=candidates) if supplier_keywords else []
+            offers = self._search(keyword=supplier_keywords[0], alternative_keywords=supplier_keywords[1:], product_idea=product_idea, country_code="CN", collected_candidates=candidates) if supplier_keywords else []
             self._log_global_functional_summary(offers)
             return offers
 
@@ -152,7 +152,7 @@ class CJSupplierSearcher:
         supplier_keywords = self._collect_search_keywords(product_idea)
         if getattr(product_idea, "supplier_lexical_criteria", None) and self.functional_matching_service is not None:
             candidates = self._collect_all_candidates(supplier_keywords, country_code)
-            offers = self._search(keyword=supplier_keywords[0], product_idea=product_idea, country_code=country_code, collected_candidates=candidates) if supplier_keywords else []
+            offers = self._search(keyword=supplier_keywords[0], alternative_keywords=supplier_keywords[1:], product_idea=product_idea, country_code=country_code, collected_candidates=candidates) if supplier_keywords else []
             self._log_global_functional_summary(offers)
             return offers
 
@@ -456,6 +456,7 @@ class CJSupplierSearcher:
                 product_idea is not None
                 and self.category_matching_service
                 is not None
+                and self.functional_matching_service is None
             ):
                 is_relevant = (
                     self.category_matching_service

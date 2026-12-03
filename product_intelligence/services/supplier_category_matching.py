@@ -80,7 +80,8 @@ class SupplierCategoryMatchingService:
         groups = (lexical_criteria or {}).get("preselection_groups", [])
         if groups:
             product_tokens = self._tokens(product_name)
-            return all(any(self._tokens(term) and all(any(self._token_matches(p, k) for p in product_tokens) for k in self._tokens(term)) for term in group) for group in groups)
+            if all(any(self._tokens(term) and all(any(self._token_matches(p, k) for p in product_tokens) for k in self._tokens(term)) for term in group) for group in groups):
+                return True
 
         for alternative_keyword in (alternative_keywords or []):
             if self.is_relevant(
@@ -123,10 +124,7 @@ class SupplierCategoryMatchingService:
             )
         }
 
-        minimum_matches = min(
-            3,
-            len(keyword_tokens),
-        )
+        minimum_matches = len(keyword_tokens)
 
         return (
             len(matched_keyword_tokens)
