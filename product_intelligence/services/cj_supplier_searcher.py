@@ -408,7 +408,7 @@ class CJSupplierSearcher:
 
         if product_idea is not None and self.functional_matching_service is not None:
             available = [candidate for candidate in candidates if (candidate.get("id") or candidate.get("pid")) not in seen_product_ids]
-            candidates = available[:50] if collected_candidates is not None else available[:20]
+            candidates = available
             print(f"CJ SELECTION OPENAI : disponibles={len(available)} selectionnes={len(candidates)}", flush=True)
         functional_decisions = {}
         functional_batch_size = 10
