@@ -261,6 +261,19 @@ class CJSupplierSearcher:
                 import logging
                 logging.getLogger(__name__).warning("Qualification fonctionnelle CJ indisponible : %s", exc)
                 result = {"results": [{"candidate_id": item["candidate_id"], "decision": "uncertain", "reason": "Qualification fonctionnelle indisponible", "missing_features": []} for item in batch]}
+            candidates_by_id = {item["candidate_id"]: item for item in batch}
+            for index, decision in enumerate(result["results"]):
+                if decision.get("decision") != "uncertain" or decision.get("reason") == "Qualification fonctionnelle indisponible":
+                    continue
+                candidate_id = str(decision["candidate_id"])
+                try:
+                    review = self.functional_matching_service.compare(product_idea, [candidates_by_id[candidate_id]], second_review=True)
+                    revised = review["results"][0]
+                    result["results"][index] = revised
+                    logging.getLogger(__name__).warning("Examen multimodal CJ : candidat=%s decision=%s raison=%s", candidate_id, revised.get("decision"), revised.get("reason"))
+                except Exception as exc:
+                    self._functional_technical_failures.add(candidate_id)
+                    logging.getLogger(__name__).warning("Examen multimodal CJ indisponible : candidat=%s erreur=%s", candidate_id, exc)
             cache.update({str(item["candidate_id"]): item for item in result["results"]})
         decisions={item["candidate_id"]: cache[item["candidate_id"]] for item in items}
         from collections import Counter

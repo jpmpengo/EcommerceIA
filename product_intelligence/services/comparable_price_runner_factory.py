@@ -5,9 +5,6 @@ import httpx
 import truststore
 from openai import OpenAI
 
-from product_intelligence.services.cj_economic_fallback import (
-    CJEconomicFallbackService,
-)
 from product_intelligence.services.comparable_price_collection import (
     ComparablePriceCollectionService,
 )
@@ -26,12 +23,6 @@ from product_intelligence.services.comparable_price_qualification import (
 from product_intelligence.services.openai_client import (
     OpenAIClient,
 )
-from product_intelligence.services.product_visual_matching_factory import (
-    ProductVisualMatchingFactory,
-)
-from product_intelligence.services.supplier_offer_visual_matching import (
-    SupplierOfferVisualMatchingService,
-)
 from product_intelligence.services.supplier_delivery_policy import (
     SupplierDeliveryPolicyService,
 )
@@ -44,67 +35,11 @@ from product_intelligence.services.supplier_offer_shipping import (
 from product_intelligence.services.supplier_shipping_factory import (
     SupplierShippingFactory,
 )
-from product_intelligence.services.supplier_search_factory import (
-    SupplierSearchFactory,
-)
 
 
 class ComparablePriceRunnerFactory:
 
     DEFAULT_MODEL = "gpt-5.6-luna"
-
-    @classmethod
-    def build_economic_fallback(
-        cls,
-        model=None,
-        destination_country="FR",
-    ):
-        runner = cls.build(
-            model=model,
-            destination_country=destination_country,
-        )
-
-        cj_api_key = os.getenv(
-            "CJ_API_KEY",
-            "",
-        )
-
-        if not cj_api_key:
-            return None
-
-        ssl_context = truststore.SSLContext(
-            ssl.PROTOCOL_TLS_CLIENT
-        )
-        http_client = httpx.Client(
-            verify=ssl_context,
-            timeout=60.0,
-        )
-        cj_searcher = SupplierSearchFactory._build_cj_searcher(
-            http_client=http_client,
-            api_key=cj_api_key,
-        )
-
-        return CJEconomicFallbackService(
-            cj_searcher=cj_searcher,
-            research_pipeline=(
-                runner.research_pipeline
-            ),
-            qualification_service=(
-                runner.qualification_service
-            ),
-            destination_country=(
-                runner.destination_country
-            ),
-            visual_matching_service=(
-                SupplierOfferVisualMatchingService(
-                    matching_service=(
-                        ProductVisualMatchingFactory.build(
-                            model=model,
-                        )
-                    )
-                )
-            ),
-        )
 
     @classmethod
     def build(

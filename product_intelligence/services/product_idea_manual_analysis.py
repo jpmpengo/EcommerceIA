@@ -35,7 +35,6 @@ class ProductIdeaManualAnalysisService:
         candidate_collector=None,
         comparable_runner=None,
         analysis_runner=None,
-        economic_fallback=None,
     ):
         if product_idea.status not in {"selected", "validated"}:
             raise ValueError(
@@ -54,7 +53,6 @@ class ProductIdeaManualAnalysisService:
             analysis_runner
             or SupplierOfferAnalysisRunner()
         )
-        fallback = economic_fallback
 
         supplier_summary = collector.collect(
             product_idea=product_idea
@@ -68,7 +66,6 @@ class ProductIdeaManualAnalysisService:
         unprofitable_count = 0
         customs_excluded_count = 0
         incomplete_count = 0
-        has_viable_cj_offer = False
 
         offers = (
             product_idea.supplier_offers
@@ -97,11 +94,6 @@ class ProductIdeaManualAnalysisService:
                     viable_by_supplier[
                         offer.supplier_id
                     ].append((offer, result))
-                    if (
-                        offer.supplier.name
-                        == "CJdropshipping"
-                    ):
-                        has_viable_cj_offer = True
             elif status == "customs_excluded":
                 customs_excluded_count += 1
                 ProductOpportunity.objects.filter(supplier_offer=offer, status="review").update(status="rejected")
@@ -132,49 +124,6 @@ class ProductIdeaManualAnalysisService:
                     status="review",
                     market_collection_batch_id=None,
                 )
-
-        has_cn_offer = product_idea.supplier_offers.filter(
-            supplier__name="CJdropshipping",
-            stock_country="CN",
-        ).exists()
-
-        if (
-            not has_viable_cj_offer
-        ):
-            if fallback is None:
-                fallback = (
-                    ComparablePriceRunnerFactory
-                    .build_economic_fallback()
-                )
-
-            if fallback is not None:
-                fallback_offers = fallback.run(
-                    product_idea=product_idea,
-                )
-            else:
-                fallback_offers = []
-
-            for offer in fallback_offers:
-                analyzed_count += 1
-                result = SupplierOfferInitialStudyCompletionService.analyze(analyzer, offer)
-                status = result.get("status")
-
-                if status == "ready_for_opportunity":
-                    shipping_days = offer.shipping_days
-                    if (
-                        shipping_days is not None
-                        and shipping_days
-                        <= cls.FALLBACK_MAXIMUM_DAYS
-                    ):
-                        viable_by_supplier[
-                            offer.supplier_id
-                        ].append((offer, result))
-                elif status == "customs_excluded":
-                    customs_excluded_count += 1
-                elif status == "unprofitable":
-                    unprofitable_count += 1
-                else:
-                    incomplete_count += 1
 
         selected = []
         for candidates in viable_by_supplier.values():

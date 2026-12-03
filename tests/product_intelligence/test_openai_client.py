@@ -202,4 +202,15 @@ class OpenAIClientTests(SimpleTestCase):
             ),
             "required",
         )
-        
+
+    def test_generate_accepts_multimodal_images(self):
+        import json
+        sdk_client = FakeOpenAI()
+        client = OpenAIClient(client=sdk_client, model="test-model")
+        context = {"candidate_id": "P1"}
+        images = [{"label": "IMAGE 1 - Variante V1", "image_url": "data:image/png;base64,AAAA"}]
+        result = client.generate(instructions="Analyse fonctionnelle", context=context, images=images)
+        self.assertEqual(sdk_client.responses.received_input, [{"role": "user", "content": [{"type": "input_text", "text": json.dumps(context, ensure_ascii=False)}, {"type": "input_text", "text": images[0]["label"]}, {"type": "input_image", "image_url": images[0]["image_url"], "detail": "high"}]}])
+        self.assertEqual(sdk_client.responses.received_text_format, OpportunityAIResponse)
+        self.assertIsNone(sdk_client.responses.received_tools)
+        self.assertEqual(result["decision"], "study")

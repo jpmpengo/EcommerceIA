@@ -1261,7 +1261,13 @@ class CJSupplierSearcherTests(
         searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), functional_matching_service=matching)
         result = searcher._classify_functional_candidates(Mock(), [{"id": "P1", "nameEn": "Product"}])
         self.assertEqual(result["P1"]["decision"], "uncertain")
-        matching.compare.assert_called_once()
+        self.assertEqual(matching.compare.call_count, 2)
+        self.assertEqual(matching.compare.call_args.kwargs, {"second_review": True})
+        client.get_product_detail.assert_called_once_with(product_id="P1")
+        client.get_product_variants.assert_called_once_with(product_id="P1")
+        cached = searcher._classify_functional_candidates(Mock(), [{"id": "P1"}])
+        self.assertEqual(cached["P1"]["decision"], "uncertain")
+        self.assertEqual(matching.compare.call_count, 2)
 
     def test_empty_cj_detail_remains_uncertain(self):
         client = Mock()
@@ -1292,7 +1298,13 @@ class CJSupplierSearcherTests(
         searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), functional_matching_service=matching)
         result = searcher._classify_functional_candidates(Mock(), [{"id": "P1", "nameEn": "Product", "description": "Same description"}])
         self.assertEqual(result["P1"]["decision"], "uncertain")
-        matching.compare.assert_called_once()
+        self.assertEqual(matching.compare.call_count, 2)
+        self.assertEqual(matching.compare.call_args.kwargs, {"second_review": True})
+        client.get_product_detail.assert_called_once_with(product_id="P1")
+        client.get_product_variants.assert_called_once_with(product_id="P1")
+        cached = searcher._classify_functional_candidates(Mock(), [{"id": "P1"}])
+        self.assertEqual(cached["P1"]["decision"], "uncertain")
+        self.assertEqual(matching.compare.call_count, 2)
 
 
     def test_global_lexical_search(self):
@@ -1317,3 +1329,26 @@ class CJSupplierSearcherTests(
         searcher._classify_functional_candidates.assert_called_once()
         candidates = searcher._classify_functional_candidates.call_args.args[1]
         self.assertEqual([p['id'] for p in candidates], ['P3', 'P2', 'P1'])
+
+    def test_multimodal_review_recovers_match_or_preserves_uncertain_on_error(self):
+        for failure in (False, True):
+            with self.subTest(failure=failure):
+                client = Mock()
+                client.get_product_detail.return_value = {"id": "P1"}
+                client.get_product_variants.return_value = [{"vid": "V1"}]
+                matching = Mock()
+                initial = {"candidate_id": "P1", "decision": "uncertain", "reason": "Missing evidence"}
+                revised = {"candidate_id": "P1", "decision": "match", "selected_variant_id": "V1", "reason": "Image evidence"}
+                matching.compare.side_effect = [{"results": [initial]}, RuntimeError("OpenAI unavailable") if failure else {"results": [revised]}]
+                searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), functional_matching_service=matching)
+                idea = Mock()
+                products = [{"id": "P1"}]
+                result = searcher._classify_functional_candidates(idea, products)
+                self.assertEqual(result["P1"], initial if failure else revised)
+                self.assertEqual(matching.compare.call_count, 2)
+                self.assertEqual(matching.compare.call_args.kwargs, {"second_review": True})
+                self.assertEqual(searcher._functional_technical_failures, {"P1"} if failure else set())
+                client.get_product_detail.assert_called_once_with(product_id="P1")
+                client.get_product_variants.assert_called_once_with(product_id="P1")
+                self.assertEqual(searcher._classify_functional_candidates(idea, products), result)
+                self.assertEqual(matching.compare.call_count, 2)

@@ -43,6 +43,7 @@ class OpenAIClient:
         context,
         response_model=OpportunityAIResponse,
         use_web_search=False,
+        images=None,
     ):
         request_options = {
             "model": self.model,
@@ -54,6 +55,13 @@ class OpenAIClient:
             ),
             "text_format": response_model,
         }
+
+        if images:
+            content = [{"type": "input_text", "text": request_options["input"]}]
+            for item in images:
+                content.append({"type": "input_text", "text": item["label"]})
+                content.append({"type": "input_image", "image_url": item["image_url"], "detail": "high"})
+            request_options["input"] = [{"role": "user", "content": content}]
 
         if use_web_search:
             request_options["tools"] = [

@@ -73,7 +73,6 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
             candidate_collector=collector,
             comparable_runner=comparable_runner,
             analysis_runner=analyzer,
-            economic_fallback=Mock(run=Mock(return_value=[])),
         )
 
     def test_prefers_profitable_offer_within_twenty_days(self):
@@ -139,180 +138,22 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
             fallback,
         )
 
-    def test_searches_cn_when_all_eu_offers_are_unprofitable(self):
-        eu_offer = self.make_offer("EU", "20.00", 3)
-        analyzer = Mock()
-
-        def analyze(supplier_offer, create=False):
-            if supplier_offer.pk == eu_offer.pk:
-                return {
-                    "status": "unprofitable",
-                }
-            return self.viable_result(supplier_offer)
-
-        analyzer.process.side_effect = analyze
-
-        collector = Mock()
-        collector.collect.return_value = {
-            "offers_found": 1,
-        }
-
-        comparable_runner = Mock()
-        comparable_runner.run.return_value = {
-            "offers_processed": 1,
-        }
-
-        economic_fallback = Mock()
-
-        def create_cn_offer(product_idea):
-            return [
-                self.make_offer(
-                    "CN-ECONOMIC-FALLBACK",
-                    "8.00",
-                    12,
-                )
-            ]
-
-        economic_fallback.run.side_effect = create_cn_offer
-
-        result = ProductIdeaManualAnalysisService.run(
-            product_idea=self.idea,
-            candidate_collector=collector,
-            comparable_runner=comparable_runner,
-            analysis_runner=analyzer,
-            economic_fallback=economic_fallback,
-        )
-
-        economic_fallback.run.assert_called_once_with(
-            product_idea=self.idea,
-        )
-        self.assertEqual(
-            result["offers_unprofitable"],
-            1,
-        )
-
-    def test_uses_default_economic_fallback_when_not_injected(self):
-        self.make_offer("EU", "20.00", 3)
-        analyzer = Mock()
-        analyzer.process.return_value = {
-            "status": "unprofitable",
-        }
-        collector = Mock()
-        collector.collect.return_value = {
-            "offers_found": 1,
-        }
-        comparable_runner = Mock()
-        comparable_runner.run.return_value = {
-            "offers_processed": 1,
-        }
-        economic_fallback = Mock()
-        economic_fallback.run.return_value = []
-
-        with patch(
-            "product_intelligence.services.product_idea_manual_analysis.ComparablePriceRunnerFactory.build_economic_fallback",
-            return_value=economic_fallback,
-        ) as build_fallback:
-            ProductIdeaManualAnalysisService.run(
-                product_idea=self.idea,
-                candidate_collector=collector,
-                comparable_runner=comparable_runner,
-                analysis_runner=analyzer,
-            )
-
-        build_fallback.assert_called_once_with()
-        economic_fallback.run.assert_called_once_with(
-            product_idea=self.idea,
-        )
-
-    def test_does_not_run_economic_fallback_when_cn_offer_already_exists(self):
-        offer = self.make_offer("CN-ALREADY-TESTED", "8.00", 12)
-        offer.stock_country = "CN"
-        offer.save(update_fields=["stock_country"])
-
-        analyzer = Mock()
-        analyzer.process.return_value = {
-            "status": "unprofitable",
-        }
-
-        collector = Mock()
-        collector.collect.return_value = {
-            "offers_found": 1,
-        }
-
-        comparable_runner = Mock()
-        comparable_runner.run.return_value = {
-            "offers_processed": 1,
-        }
-
-        economic_fallback = Mock()
-
-        ProductIdeaManualAnalysisService.run(
-            product_idea=self.idea,
-            candidate_collector=collector,
-            comparable_runner=comparable_runner,
-            analysis_runner=analyzer,
-            economic_fallback=economic_fallback,
-        )
-
-        economic_fallback.run.assert_not_called()
-
-    def test_runs_cj_economic_fallback_when_other_supplier_is_viable(self):
-        cj_offer = self.make_offer("CJ-EU", "20.00", 3)
-
-        other_supplier = Supplier.objects.create(
-            name="EPROLO",
-            country="CN",
-            supplier_type="dropshipper",
-        )
-        other_offer = SupplierOffer.objects.create(
-            supplier=other_supplier,
-            product_idea=self.idea,
-            product_name="Produit EPROLO",
-            purchase_price=Decimal("5.00"),
-            shipping_cost=Decimal("5.00"),
-            shipping_days=15,
-            shipping_country="FR",
-            currency="EUR",
-            supplier_product_id="EPROLO-1",
-        )
-
-        analyzer = Mock()
-
-        def analyze(supplier_offer, create=False):
-            if supplier_offer.pk == cj_offer.pk:
-                return {
-                    "status": "unprofitable",
-                }
-            if supplier_offer.pk == other_offer.pk:
-                return self.viable_result(supplier_offer)
-            return self.viable_result(supplier_offer)
-
-        analyzer.process.side_effect = analyze
-
-        collector = Mock()
-        collector.collect.return_value = {
-            "offers_found": 2,
-        }
-
-        comparable_runner = Mock()
-        comparable_runner.run.return_value = {
-            "offers_processed": 2,
-        }
-
-        economic_fallback = Mock()
-        economic_fallback.run.return_value = []
-
-        ProductIdeaManualAnalysisService.run(
-            product_idea=self.idea,
-            candidate_collector=collector,
-            comparable_runner=comparable_runner,
-            analysis_runner=analyzer,
-            economic_fallback=economic_fallback,
-        )
-
-        economic_fallback.run.assert_called_once_with(
-            product_idea=self.idea,
-        )
+    def test_supplier_collection_runs_only_once_without_viable_offer(self):
+        for has_offer in (False, True):
+            with self.subTest(has_offer=has_offer):
+                if has_offer:
+                    self.make_offer("CN-NOT-PROFITABLE", "20.00", 12)
+                collector = Mock()
+                collector.collect.return_value = {"offers_found": int(has_offer)}
+                comparable_runner = Mock()
+                comparable_runner.run.return_value = {"offers_processed": int(has_offer)}
+                analyzer = Mock()
+                analyzer.process.return_value = {"status": "unprofitable"}
+                result = ProductIdeaManualAnalysisService.run(product_idea=self.idea, candidate_collector=collector, comparable_runner=comparable_runner, analysis_runner=analyzer)
+                collector.collect.assert_called_once_with(product_idea=self.idea)
+                comparable_runner.run.assert_called_once_with(product_idea=self.idea)
+                self.assertEqual(result["offers_analyzed"], int(has_offer))
+                self.assertEqual(result["opportunities_created"], 0)
 
     def test_refuses_an_unselected_idea(self):
         self.idea.status = "proposed"
@@ -386,15 +227,12 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
         collector.collect.return_value = {"offers_found": 1}
         comparable_runner = Mock()
         comparable_runner.run.return_value = {"offers_processed": 1}
-        economic_fallback = Mock()
-        economic_fallback.run.return_value = []
 
         ProductIdeaManualAnalysisService.run(
             product_idea=self.idea,
             candidate_collector=collector,
             comparable_runner=comparable_runner,
             analysis_runner=analyzer,
-            economic_fallback=economic_fallback,
         )
 
         opportunity.refresh_from_db()
@@ -420,15 +258,12 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
         collector.collect.return_value = {"offers_found": 1}
         comparable_runner = Mock()
         comparable_runner.run.return_value = {"offers_processed": 1}
-        economic_fallback = Mock()
-        economic_fallback.run.return_value = []
 
         ProductIdeaManualAnalysisService.run(
             product_idea=self.idea,
             candidate_collector=collector,
             comparable_runner=comparable_runner,
             analysis_runner=analyzer,
-            economic_fallback=economic_fallback,
         )
 
         opportunity.refresh_from_db()
@@ -540,7 +375,6 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
             candidate_collector=Mock(collect=Mock(return_value={"offers_found": 1})),
             comparable_runner=Mock(run=Mock(return_value={"offers_processed": 1})),
             analysis_runner=analyzer,
-            economic_fallback=Mock(run=Mock(return_value=[])),
         )
 
         opportunity.refresh_from_db()
@@ -595,7 +429,6 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
             candidate_collector=Mock(collect=Mock(return_value={"offers_found": 1})),
             comparable_runner=Mock(run=Mock(return_value={"offers_processed": 1})),
             analysis_runner=analyzer,
-            economic_fallback=Mock(run=Mock(return_value=[])),
         )
 
         opportunity.refresh_from_db()
@@ -653,7 +486,6 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
             candidate_collector=Mock(collect=Mock(return_value={"offers_found": 1})),
             comparable_runner=Mock(run=Mock(return_value={"offers_processed": 1})),
             analysis_runner=analyzer,
-            economic_fallback=Mock(run=Mock(return_value=[])),
         )
 
         opportunity.refresh_from_db()
@@ -713,7 +545,6 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
             candidate_collector=collector,
             comparable_runner=comparable_runner,
             analysis_runner=analyzer,
-            economic_fallback=Mock(run=Mock(return_value=[])),
         )
 
         opportunity.refresh_from_db()
@@ -771,7 +602,6 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
             candidate_collector=collector,
             comparable_runner=comparable_runner,
             analysis_runner=analyzer,
-            economic_fallback=Mock(run=Mock(return_value=[])),
         )
 
         opportunity.refresh_from_db()
@@ -801,15 +631,12 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
         collector.collect.return_value = {"offers_found": 1}
         comparable_runner = Mock()
         comparable_runner.run.return_value = {"offers_processed": 1}
-        economic_fallback = Mock()
-        economic_fallback.run.return_value = []
 
         ProductIdeaManualAnalysisService.run(
             product_idea=self.idea,
             candidate_collector=collector,
             comparable_runner=comparable_runner,
             analysis_runner=analyzer,
-            economic_fallback=economic_fallback,
         )
 
         opportunity.refresh_from_db()
@@ -835,15 +662,12 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
         collector.collect.return_value = {"offers_found": 1}
         comparable_runner = Mock()
         comparable_runner.run.return_value = {"offers_processed": 1}
-        economic_fallback = Mock()
-        economic_fallback.run.return_value = []
 
         ProductIdeaManualAnalysisService.run(
             product_idea=self.idea,
             candidate_collector=collector,
             comparable_runner=comparable_runner,
             analysis_runner=analyzer,
-            economic_fallback=economic_fallback,
         )
 
         opportunity.refresh_from_db()
