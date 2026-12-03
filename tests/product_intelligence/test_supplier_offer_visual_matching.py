@@ -65,3 +65,25 @@ class SupplierOfferVisualMatchingServiceTests(TestCase):
         self.assertEqual(offer.same_product_probability, 5)
         self.assertEqual(offer.visual_match_evidence, "Phare avant seul.")
         self.assertEqual(offer.visual_match_differences, ["Absence de feu arriere"])
+
+    def test_second_visual_review(self):
+        idea = ProductIdea.objects.create(name="GPS collar", customer_problem="Locate pets", target_customer="Pet owners", reason_to_study="Demand", countries=["FR"])
+        supplier = Supplier.objects.create(name="CJ review", country="CN", supplier_type="dropshipper")
+        ProductIdeaVisualReference.objects.create(product_idea=idea, supplier_search_keyword="GPS collar", product_name="GPS collar", image_url="https://example.com/ref.jpg")
+        cases = [(True, "weak", "probable"), (True, "rejected", "probable"), (True, "weak", "weak"), (True, "rejected", "rejected"), (True, "strong", None), (True, "probable", None), (False, "weak", None), (False, "rejected", None)]
+        for confirmed, initial, revised in cases:
+            with self.subTest(confirmed=confirmed, initial=initial, revised=revised):
+                offer = SupplierOffer.objects.create(supplier=supplier, product_idea=idea, product_name="GPS tracker", purchase_price=Decimal("8.50"), currency="USD", image_url="https://example.com/gps.jpg", supplier_search_keyword="GPS collar")
+                offer.functional_match_confirmed = confirmed
+                matching = Mock()
+                matching.match.side_effect = [{"matches": [{"offer_id": offer.id, "classification": classification, "visual_score": 75, "same_product_probability": 75, "evidence": classification, "differences": []}]} for classification in ([initial, revised] if revised is not None else [initial])]
+                service = SupplierOfferVisualMatchingService(matching_service=matching)
+                with patch("product_intelligence.services.supplier_offer_visual_matching.VisualImageAccessibilityService.is_accessible", return_value=True):
+                    result = service.match([offer])
+                offer.refresh_from_db()
+                self.assertEqual(matching.match.call_count, 2 if revised is not None else 1)
+                self.assertEqual(offer.visual_match_classification, revised or initial)
+                self.assertEqual(result["matches"][0]["classification"], revised or initial)
+                if revised is not None:
+                    self.assertIs(matching.match.call_args.kwargs["second_review"], True)
+                    self.assertEqual(matching.match.call_args.kwargs["supplier_offers"], [offer])

@@ -1227,14 +1227,14 @@ class CJSupplierSearcherTests(
         self.assertEqual(len(offers), 5)
         self.assertEqual(client.search_products.call_count, 2)
 
-    def test_search_scans_all_cj_pages(self):
+    def test_search_scans_only_first_cj_page(self):
         client = Mock()
         client.search_products.side_effect = [dict(products=[dict(id=str(i))], total_pages=4, total_records=4) for i in range(1, 5)]
         client.get_product_detail.return_value = None
         searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), max_pages=2, request_delay=0)
         searcher._search(keyword='telescope')
-        self.assertEqual(client.search_products.call_count, 4)
-        self.assertEqual([c.kwargs.get('page', 1) for c in client.search_products.call_args_list], [1, 2, 3, 4])
+        self.assertEqual(client.search_products.call_count, 1)
+        self.assertEqual([c.kwargs.get('page', 1) for c in client.search_products.call_args_list], [1])
 
     def test_complete_cj_data_before_functional_match(self):
         client = Mock()
@@ -1307,13 +1307,13 @@ class CJSupplierSearcherTests(
         p3 = dict(id='P3', nameEn='Reusable Washable Period Pads')
         p4 = dict(id='P4', nameEn='Reusable Pet Changing Pads')
         client = Mock()
-        client.search_products.side_effect = [dict(products=products, total_pages=2, total_records=None) for products in [[p1], [p2], [p2], [p3, p4]]]
+        client.search_products.side_effect = [dict(products=products, total_pages=2, total_records=None) for products in [[p1, p2], [p2, p3, p4]]]
         matching = Mock()
         searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), category_matching_service=SupplierCategoryMatchingService(), functional_matching_service=matching, request_delay=0)
         searcher._classify_functional_candidates = Mock(return_value={pid: dict(decision='reject') for pid in ['P1', 'P2', 'P3']})
         self.assertEqual(searcher.search_for_idea(idea), [])
-        self.assertEqual(client.search_products.call_count, 4)
-        self.assertEqual([c.kwargs.get('page', 1) for c in client.search_products.call_args_list], [1, 2, 1, 2])
+        self.assertEqual(client.search_products.call_count, 2)
+        self.assertEqual([c.kwargs.get('page', 1) for c in client.search_products.call_args_list], [1, 1])
         searcher._classify_functional_candidates.assert_called_once()
         candidates = searcher._classify_functional_candidates.call_args.args[1]
         self.assertEqual([p['id'] for p in candidates], ['P3', 'P2', 'P1'])

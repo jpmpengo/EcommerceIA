@@ -1,4 +1,4 @@
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase
 
@@ -9,7 +9,8 @@ from product_intelligence.services.openai_visual_matching_client import (
 
 class OpenAIVisualMatchingClientTests(SimpleTestCase):
 
-    def test_builds_multimodal_request_and_returns_matches(self):
+    @patch("product_intelligence.services.openai_visual_matching_client.VisualImageAccessibilityService.fetch_image_data_url", return_value="data:image/jpeg;base64,AAAA")
+    def test_builds_multimodal_request_and_returns_matches(self, mock_fetch_image):
         sdk = Mock()
         parsed = Mock()
         parsed.model_dump.return_value = {
@@ -71,3 +72,19 @@ class OpenAIVisualMatchingClientTests(SimpleTestCase):
         self.assertIn("repères visuels", prompt.lower())
         self.assertIn("ne rejette pas", prompt.lower())
 
+    @patch("product_intelligence.services.openai_visual_matching_client.VisualImageAccessibilityService.fetch_image_data_url", return_value="data:image/jpeg;base64,AAAA")
+    def test_second_review_includes_additional_images(self, mock_fetch):
+        sdk = Mock()
+        parsed = Mock()
+        parsed.model_dump.return_value = {"matches": [{"offer_id": 1, "classification": "probable"}]}
+        sdk.responses.parse.return_value.output = [Mock(type="message", content=[Mock(type="output_text", parsed=parsed)])]
+        client = OpenAIVisualMatchingClient(client=sdk, model="test-model")
+        description = "GPS tracking " + "".join(chr(60) + "img src=" + chr(34) + url + chr(34) + chr(62) for url in ["https://example.com/extra.jpg", "https://example.com/extra.jpg", "https://example.com/main.jpg"])
+        result = client.match(references=[dict(product_name="GPS collar", image_url="https://example.com/ref.jpg")], candidates=[dict(offer_id=1, product_name="GPS tracker", image_url="https://example.com/main.jpg", product_description=description, selected_variant={"vid": "V1"}, customer_problem="Locate pets", functional_requirements={"essential_functions": ["GPS"]})], product_idea_name="GPS collar", second_review=True)
+        content = sdk.responses.parse.call_args.kwargs["input"][0]["content"]
+        self.assertEqual(sum(item["type"] == "input_image" for item in content), 3)
+        self.assertEqual(mock_fetch.call_count, 3)
+        self.assertIn("DEUXIEME EXAMEN VISUEL", str(content))
+        self.assertIn("Locate pets", str(content))
+        self.assertIn("V1", str(content))
+        self.assertEqual(result["matches"][0]["classification"], "probable")

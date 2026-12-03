@@ -76,6 +76,17 @@ class SupplierOfferVisualMatchingService:
                 if offer is None:
                     continue
 
+                if getattr(offer, "functional_match_confirmed", False) is True and match.get("classification") in {"weak", "rejected"}:
+                    review = self.matching_service.match(
+                        references=references,
+                        supplier_offers=[offer],
+                        product_idea_name=offer.product_idea.name,
+                        second_review=True,
+                    )
+                    revised = next((item for item in review.get("matches", []) if item.get("offer_id") == offer.id), None)
+                    if revised is not None:
+                        match.update(revised)
+
                 offer.visual_match_classification = (
                     match.get("classification") or ""
                 )

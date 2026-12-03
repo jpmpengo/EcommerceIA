@@ -52,7 +52,7 @@ class ComparablePriceCollectionRunner:
                 "",
             )
             excluded_by_visual = (
-                classification == "rejected"
+                classification in {"weak", "rejected"}
                 or (
                     has_visual_references
                     and not classification
@@ -75,7 +75,7 @@ class ComparablePriceCollectionRunner:
                     offer,
                     "visual_match_classification",
                     "",
-                ) != "rejected"
+                ) not in {"weak", "rejected"}
                 and (
                     not has_visual_references
                     or bool(

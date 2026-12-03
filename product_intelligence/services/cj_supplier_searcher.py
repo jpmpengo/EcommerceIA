@@ -338,7 +338,7 @@ class CJSupplierSearcher:
 
         page = 0
         total_pages = 1
-        while page < total_pages:
+        while page < min(total_pages, 1):
             page += 1
             if page > 1:
                 search_kwargs["page"] = page
@@ -522,6 +522,10 @@ class CJSupplierSearcher:
                         **offer_context,
                     )
                 )
+
+                if product_idea is not None and self.functional_matching_service is not None:
+                    offer.functional_match_confirmed = True
+                    offer.visual_review_variant = dict(variant)
 
                 offers.append(
                     offer

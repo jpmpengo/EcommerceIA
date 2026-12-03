@@ -1,3 +1,6 @@
+import json
+from html.parser import HTMLParser
+
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -40,6 +43,7 @@ class OpenAIVisualMatchingClient:
         references,
         candidates,
         product_idea_name=None,
+        second_review=False,
     ):
         content = [
             {
@@ -51,6 +55,9 @@ class OpenAIVisualMatchingClient:
 
         if product_idea_name:
             content.append({"type": "input_text", "text": "IDEE PRODUIT RECHERCHEE : " + product_idea_name + ". Tiens compte des caracteristiques explicitement demandees dans cette idee et signale toute incompatibilite visible avec un critere indispensable. Ne deduis pas une caracteristique invisible."})
+
+        if second_review:
+            content.append({"type": "input_text", "text": "DEUXIEME EXAMEN VISUEL : le matching fonctionnel a deja ete positif. Examine la nature et la fonction du produit a partir de toutes les images et des descriptions disponibles. Ne recherche pas une identite esthetique. Ne rejette pas une fonction documentee uniquement parce quelle est invisible sur une photo. Les images generales du produit ne prouvent pas que toutes les fonctions appartiennent a la variante selectionnee. Ne transfere aucune caracteristique dune autre variante. Distingue les observations visuelles, les caracteristiques documentees et les incertitudes. Signale toute incompatibilite reelle avec le besoin client. Le matching fonctionnel positif ne garantit pas une classification visuelle positive."})
 
         usable_references = 0
         usable_candidates = set()
@@ -70,6 +77,27 @@ class OpenAIVisualMatchingClient:
             usable_candidates.add(candidate["offer_id"])
             content.append({"type": "input_text", "text": "CANDIDAT FOURNISSEUR " + str(candidate["offer_id"]) + " - " + candidate["product_name"]})
             content.append({"type": "input_image", "image_url": image_data, "detail": self.image_detail})
+
+            if second_review:
+                context = {key: candidate.get(key) for key in ("product_description", "variant_features", "selected_variant", "customer_problem", "functional_requirements")}
+                content.append({"type": "input_text", "text": "DONNEES DU CANDIDAT : " + json.dumps(context, ensure_ascii=False, default=str)})
+                image_urls = []
+                class ImageParser(HTMLParser):
+                    def handle_starttag(self, tag, attrs):
+                        if tag == "img":
+                            url = dict(attrs).get("src")
+                            if url and url.startswith(("https://", "http://")):
+                                image_urls.append(url)
+                ImageParser().feed(candidate.get("product_description") or "")
+                seen_urls = {candidate["image_url"]}
+                for url in image_urls:
+                    if url in seen_urls:
+                        continue
+                    seen_urls.add(url)
+                    extra_image = VisualImageAccessibilityService.fetch_image_data_url(url)
+                    if extra_image:
+                        content.append({"type": "input_text", "text": "IMAGE COMPLEMENTAIRE GENERALE DU PRODUIT"})
+                        content.append({"type": "input_image", "image_url": extra_image, "detail": self.image_detail})
 
         if not usable_references or not usable_candidates:
             return {"matches": []}
