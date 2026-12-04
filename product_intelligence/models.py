@@ -693,6 +693,10 @@ class SupplierOffer(models.Model):
         blank=True,
     )
 
+    functional_match_classification = models.CharField(max_length=20, blank=True, default="")
+    functional_match_evidence = models.TextField(blank=True, default="")
+    functional_match_missing_features = models.JSONField(default=list, blank=True)
+
     visual_match_classification = models.CharField(
         max_length=20,
         blank=True,

@@ -513,6 +513,111 @@ class CJSupplierSearcherTests(
             country_code="CN",
         )
 
+    def test_functional_uncertain_creates_offer_and_preserves_evidence(
+        self,
+    ):
+        idea = Mock()
+        idea.name = "Rangements modulaires"
+        idea.supplier_search_keywords = [
+            "space saving storage organizer",
+        ]
+
+        client = Mock()
+
+        client.search_products.return_value = {"products": [
+            {
+                "id": "P1",
+            },
+        ], "total_pages": 1, "total_records": None}
+
+        client.get_product_detail.return_value = {
+            "id": "P1",
+        }
+
+        product = {
+            "external_id": "P1",
+            "name": (
+                "Space Saving Storage Organizer"
+            ),
+            "currency": "USD",
+        }
+
+        client.normalize_product.return_value = (
+            product
+        )
+
+        first_variant = {
+            "vid": "V1",
+            "variantNameEn": (
+                "Storage Organizer Black"
+            ),
+            "variantSellPrice": "8.50",
+        }
+
+        second_variant = {
+            "vid": "V2",
+            "variantNameEn": (
+                "Storage Organizer White"
+            ),
+            "variantSellPrice": "8.75",
+        }
+
+        client.get_product_variants.return_value = [
+            first_variant,
+            second_variant,
+        ]
+
+        client.get_variant_stock.return_value = 100
+
+        expected_offer = Mock()
+        offer_service = Mock()
+
+        offer_service.create_offer_from_variant.return_value = (
+            expected_offer
+        )
+
+        searcher = CJSupplierSearcher(
+            client=client,
+            supplier=Mock(),
+            offer_service=offer_service,
+        )
+
+        matching = Mock()
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "selected_variant_id": "V2", "reason": "Documentation incomplete", "missing_features": ["Fonction essentielle non documentee"]}]}
+        matching.second_review.return_value = matching.compare.return_value
+        searcher.functional_matching_service = matching
+        offers = searcher.search_for_idea(
+            product_idea=idea,
+        )
+
+        self.assertEqual(
+            offers,
+            [
+                expected_offer,
+            ],
+        )
+
+        offer_service.create_offer_from_variant.assert_called_once_with(
+            supplier=searcher.supplier,
+            product=product,
+            variant=second_variant,
+            stock=100,
+            supplier_search_keyword="space saving storage organizer",
+            stock_country="CN",
+            product_idea=idea,
+        )
+
+        client.get_variant_stock.assert_called_once_with(
+            variant_id="V2",
+            country_code="CN",
+        )
+
+        self.assertEqual(expected_offer.functional_match_classification, "uncertain")
+        self.assertEqual(expected_offer.functional_match_evidence, "Documentation incomplete")
+        self.assertEqual(expected_offer.functional_match_missing_features, ["Fonction essentielle non documentee"])
+        self.assertFalse(expected_offer.functional_match_confirmed)
+        expected_offer.save.assert_called_once_with(update_fields=["functional_match_classification", "functional_match_evidence", "functional_match_missing_features"])
+
     def test_functional_matching_rejects_unknown_variant(
         self,
     ):

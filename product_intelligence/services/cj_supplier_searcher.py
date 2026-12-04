@@ -269,6 +269,8 @@ class CJSupplierSearcher:
                 try:
                     review = self.functional_matching_service.compare(product_idea, [candidates_by_id[candidate_id]], second_review=True)
                     revised = review["results"][0]
+                    if revised.get("reason") == "Aucune image complementaire accessible":
+                        continue
                     result["results"][index] = revised
                     logging.getLogger(__name__).warning("Examen multimodal CJ : candidat=%s decision=%s raison=%s", candidate_id, revised.get("decision"), revised.get("reason"))
                 except Exception as exc:
@@ -423,7 +425,7 @@ class CJSupplierSearcher:
                     batch = candidates[candidate_index:candidate_index + functional_batch_size]
                     functional_decisions.update(self._classify_functional_candidates(product_idea, batch))
                 decision = functional_decisions.get(str(product_id_for_match), {}).get("decision")
-                if decision != "match":
+                if decision not in {"match", "uncertain"} or functional_decisions.get(str(product_id_for_match), {}).get("reason") == "Qualification fonctionnelle indisponible" or str(product_id_for_match) in self._functional_technical_failures:
                     continue
             product_id = (
                 product_data.get("id")
@@ -538,7 +540,12 @@ class CJSupplierSearcher:
                 )
 
                 if product_idea is not None and self.functional_matching_service is not None:
-                    offer.functional_match_confirmed = True
+                    functional_result = functional_decisions.get(str(product_id), {})
+                    offer.functional_match_classification = functional_result.get("decision") or ""
+                    offer.functional_match_evidence = functional_result.get("reason") or ""
+                    offer.functional_match_missing_features = functional_result.get("missing_features") or []
+                    offer.save(update_fields=["functional_match_classification", "functional_match_evidence", "functional_match_missing_features"])
+                    offer.functional_match_confirmed = offer.functional_match_classification == "match"
                     offer.visual_review_variant = dict(variant)
 
                 offers.append(

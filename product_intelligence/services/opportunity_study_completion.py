@@ -6,7 +6,7 @@ class OpportunityStudyCompletionService:
         if recommendation.decision == "study" and getattr(opportunity, "status", None) == "review" and getattr(opportunity, "supplier_offer_id", None) and getattr(opportunity, "supplier_offer", None) is not None:
             offer = opportunity.supplier_offer
             differences = offer.visual_match_differences or []
-            if offer.visual_match_classification == "rejected" and differences and offer.visual_match_evidence:
+            if offer.functional_match_classification not in {"match", "uncertain"} and offer.visual_match_classification == "rejected" and differences and offer.visual_match_evidence:
                 from django.db import transaction
                 from django.utils import timezone
                 reason = "Offre fournisseur ecartee : produit ou fonction incompatible avec les references visuelles. " + str(offer.visual_match_evidence)

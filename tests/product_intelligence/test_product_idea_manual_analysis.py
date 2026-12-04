@@ -208,6 +208,42 @@ class ProductIdeaManualAnalysisServiceTests(TestCase):
         self.assertEqual(analyzed_ids, [accepted.id])
         self.assertEqual(result["offers_analyzed"], 1)
 
+    def test_functional_match_and_uncertain_override_visual_rejection(self):
+        accepted = self.make_offer("VISION-OK", "8.00", 12)
+        rejected = self.make_offer("VISION-NO", "8.00", 12)
+        unchecked = self.make_offer("VISION-EMPTY", "8.00", 12)
+
+        accepted.visual_match_classification = "strong"
+        accepted.save(update_fields=["visual_match_classification"])
+        rejected.visual_match_classification = "rejected"
+        rejected.save(update_fields=["visual_match_classification"])
+
+        accepted.functional_match_classification = "match"
+        accepted.visual_match_classification = "rejected"
+        accepted.save(update_fields=["functional_match_classification", "visual_match_classification"])
+        unchecked.functional_match_classification = "uncertain"
+        unchecked.visual_match_classification = "rejected"
+        unchecked.save(update_fields=["functional_match_classification", "visual_match_classification"])
+
+        self.idea.visual_references.create(
+            supplier_search_keyword="test keyword",
+            product_name="Reference",
+            image_url="https://example.com/reference.jpg",
+        )
+
+        analyzer = Mock()
+        analyzer.process.return_value = {"status": "unprofitable"}
+
+        result = self.run_service(analyzer)
+
+        analyzed_ids = [
+            call.kwargs["supplier_offer"].id
+            for call in analyzer.process.call_args_list
+            if call.kwargs.get("create") is False
+        ]
+        self.assertCountEqual(analyzed_ids, [accepted.id, unchecked.id])
+        self.assertEqual(result["offers_analyzed"], 2)
+
     def test_rejects_existing_review_opportunity_when_offer_becomes_unprofitable(self):
         offer = self.make_offer("STALE-REVIEW", "8.00", 12)
         opportunity = ProductOpportunity.objects.create(

@@ -73,11 +73,8 @@ class ProductIdeaManualAnalysisService:
             .all()
         )
         if product_idea.visual_references.exists():
-            offers = offers.exclude(
-                visual_match_classification=""
-            ).exclude(
-                visual_match_classification__in=["rejected", "weak"]
-            )
+            from django.db.models import Q
+            offers = offers.filter(Q(functional_match_classification__in=["match", "uncertain"]) | ~Q(visual_match_classification__in=["", "rejected", "weak"]))
 
         for offer in offers:
             analyzed_count += 1
