@@ -696,6 +696,9 @@ class SupplierOffer(models.Model):
     functional_match_classification = models.CharField(max_length=20, blank=True, default="")
     functional_match_evidence = models.TextField(blank=True, default="")
     functional_match_missing_features = models.JSONField(default=list, blank=True)
+    functional_documentation_uncertainty = models.BooleanField(null=True, blank=True, default=None)
+    functional_safety_uncertainty = models.BooleanField(null=True, blank=True, default=None)
+    functional_compliance_uncertainty = models.BooleanField(null=True, blank=True, default=None)
 
     visual_match_classification = models.CharField(
         max_length=20,

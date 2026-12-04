@@ -407,7 +407,7 @@ class CJSupplierSearcherTests(
         category_matching = Mock()
         category_matching.is_relevant.return_value = False
         matching = Mock()
-        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "reject", "reason": "Unrelated", "missing_features": []}]}
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "reject", "reason": "Unrelated", "missing_features": [], "documentation_uncertainty": False, "safety_uncertainty": False, "compliance_uncertainty": False}]}
         offer_service = Mock()
         searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=offer_service, category_matching_service=category_matching, functional_matching_service=matching)
         offers = searcher.search_for_idea(product_idea=idea)
@@ -485,7 +485,7 @@ class CJSupplierSearcherTests(
         )
 
         matching = Mock()
-        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "match", "selected_variant_id": "V2", "reason": "Conforme", "missing_features": []}]}
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "match", "selected_variant_id": "V2", "reason": "Conforme", "missing_features": [], "documentation_uncertainty": False, "safety_uncertainty": False, "compliance_uncertainty": False}]}
         searcher.functional_matching_service = matching
         offers = searcher.search_for_idea(
             product_idea=idea,
@@ -583,7 +583,7 @@ class CJSupplierSearcherTests(
         )
 
         matching = Mock()
-        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "selected_variant_id": "V2", "reason": "Documentation incomplete", "missing_features": ["Fonction essentielle non documentee"]}]}
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "selected_variant_id": "V2", "reason": "Documentation incomplete", "missing_features": ["Fonction essentielle non documentee"], "documentation_uncertainty": True, "safety_uncertainty": False, "compliance_uncertainty": False}]}
         matching.second_review.return_value = matching.compare.return_value
         searcher.functional_matching_service = matching
         offers = searcher.search_for_idea(
@@ -616,7 +616,95 @@ class CJSupplierSearcherTests(
         self.assertEqual(expected_offer.functional_match_evidence, "Documentation incomplete")
         self.assertEqual(expected_offer.functional_match_missing_features, ["Fonction essentielle non documentee"])
         self.assertFalse(expected_offer.functional_match_confirmed)
-        expected_offer.save.assert_called_once_with(update_fields=["functional_match_classification", "functional_match_evidence", "functional_match_missing_features"])
+        expected_offer.save.assert_called_once_with(update_fields=["functional_match_classification", "functional_match_evidence", "functional_match_missing_features", "functional_documentation_uncertainty", "functional_safety_uncertainty", "functional_compliance_uncertainty"])
+
+    def test_blocks_safety_and_compliance_uncertainties(
+        self,
+    ):
+        idea = Mock()
+        idea.name = "Rangements modulaires"
+        idea.supplier_search_keywords = [
+            "space saving storage organizer",
+        ]
+
+        client = Mock()
+
+        client.search_products.return_value = {"products": [
+            {
+                "id": "P1",
+            },
+        ], "total_pages": 1, "total_records": None}
+
+        client.get_product_detail.return_value = {
+            "id": "P1",
+        }
+
+        product = {
+            "external_id": "P1",
+            "name": (
+                "Space Saving Storage Organizer"
+            ),
+            "currency": "USD",
+        }
+
+        client.normalize_product.return_value = (
+            product
+        )
+
+        first_variant = {
+            "vid": "V1",
+            "variantNameEn": (
+                "Storage Organizer Black"
+            ),
+            "variantSellPrice": "8.50",
+        }
+
+        second_variant = {
+            "vid": "V2",
+            "variantNameEn": (
+                "Storage Organizer White"
+            ),
+            "variantSellPrice": "8.75",
+        }
+
+        client.get_product_variants.return_value = [
+            first_variant,
+            second_variant,
+        ]
+
+        client.get_variant_stock.return_value = 100
+
+        expected_offer = Mock()
+        offer_service = Mock()
+
+        offer_service.create_offer_from_variant.return_value = (
+            expected_offer
+        )
+
+        searcher = CJSupplierSearcher(
+            client=client,
+            supplier=Mock(),
+            offer_service=offer_service,
+        )
+
+        matching = Mock()
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "selected_variant_id": "V2", "reason": "Documentation incomplete", "missing_features": ["Fonction essentielle non documentee"], "documentation_uncertainty": True, "safety_uncertainty": False, "compliance_uncertainty": False}]}
+        matching.second_review.return_value = matching.compare.return_value
+        searcher.functional_matching_service = matching
+        for decision, safety, compliance in [("uncertain", True, False), ("uncertain", False, True), ("uncertain", True, True), ("match", True, False), ("match", False, True), ("uncertain", None, None)]:
+            with self.subTest(decision=decision, safety=safety, compliance=compliance):
+                result = dict(matching.compare.return_value["results"][0], decision=decision, safety_uncertainty=safety, compliance_uncertainty=compliance)
+                if safety is None:
+                    result.pop("safety_uncertainty")
+                    result.pop("compliance_uncertainty")
+                matching.compare.return_value = {"results": [result]}
+                matching.second_review.return_value = matching.compare.return_value
+                searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=offer_service)
+                searcher.functional_matching_service = matching
+                offer_service.reset_mock()
+                offers = searcher.search_for_idea(product_idea=idea)
+                self.assertEqual(offers, [])
+                offer_service.create_offer_from_variant.assert_not_called()
 
     def test_functional_matching_rejects_unknown_variant(
         self,
@@ -688,7 +776,7 @@ class CJSupplierSearcherTests(
         )
 
         matching = Mock()
-        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "match", "selected_variant_id": "V99", "reason": "Conforme", "missing_features": []}]}
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "match", "selected_variant_id": "V99", "reason": "Conforme", "missing_features": [], "documentation_uncertainty": False, "safety_uncertainty": False, "compliance_uncertainty": False}]}
         searcher.functional_matching_service = matching
         offers = searcher.search_for_idea(
             product_idea=idea,
@@ -1346,7 +1434,7 @@ class CJSupplierSearcherTests(
         client.get_product_detail.return_value = {"id": "P1", "nameEn": "Portable dryer", "description": "Hot air drying and wrinkle removal"}
         client.get_product_variants.return_value = [{"vid": "V1", "variantNameEn": "Dryer with wrinkle removal"}]
         matching = Mock()
-        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "match", "reason": "Functions confirmed", "missing_features": []}]}
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "match", "reason": "Functions confirmed", "missing_features": [], "documentation_uncertainty": False, "safety_uncertainty": False, "compliance_uncertainty": False}]}
         searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), functional_matching_service=matching)
         result = searcher._classify_functional_candidates(Mock(), [{"id": "P1", "nameEn": "Portable dryer", "description": "Hot air drying"}])
         self.assertEqual(result["P1"]["decision"], "match")
@@ -1362,7 +1450,7 @@ class CJSupplierSearcherTests(
         client.get_product_detail.return_value = {"id": "P1", "description": "Detailed specifications"}
         client.get_product_variants.return_value = []
         matching = Mock()
-        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "reason": "Missing evidence"}]}
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "reason": "Missing evidence", "documentation_uncertainty": True, "safety_uncertainty": False, "compliance_uncertainty": False}]}
         searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), functional_matching_service=matching)
         result = searcher._classify_functional_candidates(Mock(), [{"id": "P1", "nameEn": "Product"}])
         self.assertEqual(result["P1"]["decision"], "uncertain")
@@ -1379,7 +1467,7 @@ class CJSupplierSearcherTests(
         client.get_product_detail.return_value = {"id": "P1", "description": ""}
         client.get_product_variants.return_value = []
         matching = Mock()
-        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "reason": "Missing evidence"}]}
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "reason": "Missing evidence", "documentation_uncertainty": True, "safety_uncertainty": False, "compliance_uncertainty": False}]}
         searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), functional_matching_service=matching)
         result = searcher._classify_functional_candidates(Mock(), [{"id": "P1", "nameEn": "Product"}])
         self.assertEqual(result["P1"]["decision"], "uncertain")
@@ -1389,7 +1477,7 @@ class CJSupplierSearcherTests(
         client.get_product_detail.return_value = None
         client.get_product_variants.return_value = []
         matching = Mock()
-        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "reason": "Missing evidence"}]}
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "reason": "Missing evidence", "documentation_uncertainty": True, "safety_uncertainty": False, "compliance_uncertainty": False}]}
         searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), functional_matching_service=matching)
         result = searcher._classify_functional_candidates(Mock(), [{"id": "P1", "nameEn": "Product"}])
         self.assertEqual(result["P1"]["decision"], "uncertain")
@@ -1399,7 +1487,7 @@ class CJSupplierSearcherTests(
         client.get_product_detail.return_value = {"id": "P1", "description": "Same description"}
         client.get_product_variants.return_value = []
         matching = Mock()
-        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "reason": "Insufficient evidence"}]}
+        matching.compare.return_value = {"results": [{"candidate_id": "P1", "decision": "uncertain", "reason": "Insufficient evidence", "documentation_uncertainty": True, "safety_uncertainty": False, "compliance_uncertainty": False}]}
         searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), functional_matching_service=matching)
         result = searcher._classify_functional_candidates(Mock(), [{"id": "P1", "nameEn": "Product", "description": "Same description"}])
         self.assertEqual(result["P1"]["decision"], "uncertain")
@@ -1442,7 +1530,7 @@ class CJSupplierSearcherTests(
                 client.get_product_detail.return_value = {"id": "P1"}
                 client.get_product_variants.return_value = [{"vid": "V1"}]
                 matching = Mock()
-                initial = {"candidate_id": "P1", "decision": "uncertain", "reason": "Missing evidence"}
+                initial = {"candidate_id": "P1", "decision": "uncertain", "reason": "Missing evidence", "documentation_uncertainty": True, "safety_uncertainty": False, "compliance_uncertainty": False}
                 revised = {"candidate_id": "P1", "decision": "match", "selected_variant_id": "V1", "reason": "Image evidence"}
                 matching.compare.side_effect = [{"results": [initial]}, RuntimeError("OpenAI unavailable") if failure else {"results": [revised]}]
                 searcher = CJSupplierSearcher(client=client, supplier=Mock(), offer_service=Mock(), functional_matching_service=matching)

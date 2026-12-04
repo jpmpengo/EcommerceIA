@@ -263,7 +263,7 @@ class CJSupplierSearcher:
                 result = {"results": [{"candidate_id": item["candidate_id"], "decision": "uncertain", "reason": "Qualification fonctionnelle indisponible", "missing_features": []} for item in batch]}
             candidates_by_id = {item["candidate_id"]: item for item in batch}
             for index, decision in enumerate(result["results"]):
-                if decision.get("decision") != "uncertain" or decision.get("reason") == "Qualification fonctionnelle indisponible":
+                if decision.get("decision") != "uncertain" or decision.get("reason") == "Qualification fonctionnelle indisponible" or decision.get("safety_uncertainty") is not False or decision.get("compliance_uncertainty") is not False:
                     continue
                 candidate_id = str(decision["candidate_id"])
                 try:
@@ -425,7 +425,7 @@ class CJSupplierSearcher:
                     batch = candidates[candidate_index:candidate_index + functional_batch_size]
                     functional_decisions.update(self._classify_functional_candidates(product_idea, batch))
                 decision = functional_decisions.get(str(product_id_for_match), {}).get("decision")
-                if decision not in {"match", "uncertain"} or functional_decisions.get(str(product_id_for_match), {}).get("reason") == "Qualification fonctionnelle indisponible" or str(product_id_for_match) in self._functional_technical_failures:
+                if decision not in {"match", "uncertain"} or functional_decisions.get(str(product_id_for_match), {}).get("reason") == "Qualification fonctionnelle indisponible" or str(product_id_for_match) in self._functional_technical_failures or functional_decisions.get(str(product_id_for_match), {}).get("safety_uncertainty") is not False or functional_decisions.get(str(product_id_for_match), {}).get("compliance_uncertainty") is not False:
                     continue
             product_id = (
                 product_data.get("id")
@@ -544,7 +544,10 @@ class CJSupplierSearcher:
                     offer.functional_match_classification = functional_result.get("decision") or ""
                     offer.functional_match_evidence = functional_result.get("reason") or ""
                     offer.functional_match_missing_features = functional_result.get("missing_features") or []
-                    offer.save(update_fields=["functional_match_classification", "functional_match_evidence", "functional_match_missing_features"])
+                    offer.functional_documentation_uncertainty = functional_result.get("documentation_uncertainty")
+                    offer.functional_safety_uncertainty = functional_result.get("safety_uncertainty")
+                    offer.functional_compliance_uncertainty = functional_result.get("compliance_uncertainty")
+                    offer.save(update_fields=["functional_match_classification", "functional_match_evidence", "functional_match_missing_features", "functional_documentation_uncertainty", "functional_safety_uncertainty", "functional_compliance_uncertainty"])
                     offer.functional_match_confirmed = offer.functional_match_classification == "match"
                     offer.visual_review_variant = dict(variant)
 

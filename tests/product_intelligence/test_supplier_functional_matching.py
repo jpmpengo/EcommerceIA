@@ -29,7 +29,7 @@ class SupplierFunctionalMatchingTests(TestCase):
             "variants": [{"vid": "V1", "variantNameEn": "Wrinkle removal model"}],
         }
         client = Mock()
-        client.generate.return_value = {"results": [{"candidate_id": "P1", "decision": "match", "reason": "Functions documented", "missing_features": []}]}
+        client.generate.return_value = {"results": [{"candidate_id": "P1", "decision": "match", "reason": "Functions documented", "missing_features": [], "documentation_uncertainty": False, "safety_uncertainty": False, "compliance_uncertainty": False}]}
         result = SupplierFunctionalMatchingService(client).compare(idea, [candidate])
         self.assertEqual(result["results"][0]["decision"], "match")
         client.generate.assert_called_once()
@@ -79,7 +79,7 @@ class SupplierFunctionalMatchingTests(TestCase):
         service = SupplierFunctionalMatchingService(client)
         candidate = {"candidate_id": "P1"}
         images = [{"label": "IMAGE 1", "image_url": "data:image/png;base64,AAAA"}]
-        client.generate.return_value = {"results": [{"candidate_id": "P1", "selected_variant_id": "V1", "decision": "match", "reason": "Preuve documentaire trouvee", "missing_features": []}]}
+        client.generate.return_value = {"results": [{"candidate_id": "P1", "selected_variant_id": "V1", "decision": "match", "reason": "Preuve documentaire trouvee", "missing_features": [], "documentation_uncertainty": False, "safety_uncertainty": False, "compliance_uncertainty": False}]}
         with patch.object(service, "collect_candidate_images", return_value=images) as collect:
             result = service.compare(Mock(), [candidate], second_review=True)
         collect.assert_called_once_with(candidate)
