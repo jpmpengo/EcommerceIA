@@ -425,7 +425,7 @@ class CJSupplierSearcher:
                     batch = candidates[candidate_index:candidate_index + functional_batch_size]
                     functional_decisions.update(self._classify_functional_candidates(product_idea, batch))
                 decision = functional_decisions.get(str(product_id_for_match), {}).get("decision")
-                if decision not in {"match", "uncertain"} or functional_decisions.get(str(product_id_for_match), {}).get("reason") == "Qualification fonctionnelle indisponible" or str(product_id_for_match) in self._functional_technical_failures or functional_decisions.get(str(product_id_for_match), {}).get("safety_uncertainty") is not False or functional_decisions.get(str(product_id_for_match), {}).get("compliance_uncertainty") is not False:
+                if decision not in {"match", "uncertain"} or functional_decisions.get(str(product_id_for_match), {}).get("reason") == "Qualification fonctionnelle indisponible" or str(product_id_for_match) in self._functional_technical_failures:
                     continue
             product_id = (
                 product_data.get("id")

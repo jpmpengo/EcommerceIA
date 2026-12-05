@@ -618,7 +618,7 @@ class CJSupplierSearcherTests(
         self.assertFalse(expected_offer.functional_match_confirmed)
         expected_offer.save.assert_called_once_with(update_fields=["functional_match_classification", "functional_match_evidence", "functional_match_missing_features", "functional_documentation_uncertainty", "functional_safety_uncertainty", "functional_compliance_uncertainty"])
 
-    def test_blocks_safety_and_compliance_uncertainties(
+    def test_accepts_safety_and_compliance_uncertainties(
         self,
     ):
         idea = Mock()
@@ -703,8 +703,12 @@ class CJSupplierSearcherTests(
                 searcher.functional_matching_service = matching
                 offer_service.reset_mock()
                 offers = searcher.search_for_idea(product_idea=idea)
-                self.assertEqual(offers, [])
-                offer_service.create_offer_from_variant.assert_not_called()
+                self.assertEqual(offers, [expected_offer])
+                offer_service.create_offer_from_variant.assert_called_once()
+                self.assertEqual(expected_offer.functional_match_classification, decision)
+                self.assertEqual(expected_offer.functional_documentation_uncertainty, True)
+                self.assertEqual(expected_offer.functional_safety_uncertainty, safety)
+                self.assertEqual(expected_offer.functional_compliance_uncertainty, compliance)
 
     def test_functional_matching_rejects_unknown_variant(
         self,
