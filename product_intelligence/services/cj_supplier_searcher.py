@@ -201,7 +201,7 @@ class CJSupplierSearcher:
         errors=len({pid for pid,v in decisions.items() if v.get("reason")=="Qualification fonctionnelle indisponible"} | self._functional_technical_failures)
         logging.getLogger(__name__).warning("BILAN GLOBAL CJ : candidats=%s match=%s reject=%s uncertain=%s erreurs_techniques=%s offres=%s",len(decisions),counts["match"],counts["reject"],counts["uncertain"],errors,len(offers))
         for pid, result in decisions.items():
-            logging.getLogger(__name__).warning("DETAIL FONCTIONNEL CJ : candidat=%s decision=%s raison=%s fonctions_manquantes=%s", pid, result.get("decision"), result.get("reason"), result.get("missing_features", []))
+            logging.getLogger(__name__).warning("DETAIL FONCTIONNEL CJ : candidat=%s decision=%s raison=%s fonctions_manquantes=%s documentation_uncertainty=%s safety_uncertainty=%s compliance_uncertainty=%s", pid, result.get("decision"), result.get("reason"), result.get("missing_features", []), result.get("documentation_uncertainty"), result.get("safety_uncertainty"), result.get("compliance_uncertainty"))
 
     def _build_functional_candidate(self, product):
         product_id = product.get("id") or product.get("pid")
