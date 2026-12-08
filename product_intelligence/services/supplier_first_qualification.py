@@ -21,7 +21,7 @@ class SupplierFirstQualificationService:
         except ValueError as exc:
             result['reason'] = str(exc)
             return result
-        candidate.update(selected_variant_id=variant_id, selected_variant_price=data['purchase_price'], supplier_currency=data['currency'], selected_variant_weight_grams=data['shipping_weight_grams'], selected_variant_sku=data['supplier_sku'], selected_variant_features=data['variant_features'], functional_description=data['product_description'], supplier_product_url=data['product_url'], supplier_stock=data['stock'], supplier_free_shipping=data['free_shipping'])
+        candidate.update(image_url=data.get("image_url") or "", selected_variant_id=variant_id, selected_variant_price=data['purchase_price'], supplier_currency=data['currency'], selected_variant_weight_grams=data['shipping_weight_grams'], selected_variant_sku=data['supplier_sku'], selected_variant_features=data['variant_features'], functional_description=data['product_description'], supplier_product_url=data['product_url'], supplier_stock=data['stock'], supplier_free_shipping=data['free_shipping'])
         candidate['competitors'] = self.comparable_search.search(candidate)
         result['candidate'] = candidate
         shipping = self.logistics.estimate_selected_variant(candidate, 'FR', free_shipping=candidate.get('supplier_free_shipping'))

@@ -29,4 +29,5 @@ class SupplierFirstOfferAdapter:
             data[field] = data.get(field) or ""
         for field in ("documentation", "safety", "compliance"):
             data["functional_" + field + "_uncertainty"] = candidate.get(field + "_uncertainty")
+        data["image_url"] = candidate.get("image_url") or ""
         return SupplierOffer.objects.create(**data)
