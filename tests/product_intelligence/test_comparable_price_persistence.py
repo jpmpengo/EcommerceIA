@@ -242,3 +242,10 @@ class ComparablePricePersistenceServiceTests(
         comparable = ComparablePrice.objects.get()
         self.assertEqual(comparable.commercial_segment, "different_segment")
         self.assertEqual(comparable.commercial_segment_reason, "Positionnement premium documente.")
+
+    def test_removes_nul_characters(self):
+        results = [dict(product_name='Produit test', observed_price='24.90', currency='EUR', source_title='Source'+chr(0)+' test', source_url='https://example.com/box', evidence='Produit'+chr(0)+' comparable.')]
+        ComparablePricePersistenceService.save(supplier_offer=self.supplier_offer, results=results, search_query='test', model_name='test-model')
+        comparable = ComparablePrice.objects.get()
+        self.assertEqual(comparable.source_title, 'Source test')
+        self.assertEqual(comparable.evidence, 'Produit comparable.')

@@ -7,7 +7,7 @@ from django.utils import timezone
 from dashboard.services.emma_changes_service import (
     EmmaChangesService,
 )
-from product_intelligence.models import ProductOpportunity
+from product_intelligence.models import ProductOpportunity, OpportunityAIRecommendation
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -40,6 +40,8 @@ class EmmaChangesServiceTests(TestCase):
                 content_type="image/jpeg",
             ),
         )
+
+        OpportunityAIRecommendation.objects.create(opportunity=opportunity, decision='recommend_with_reservations', summary='Produit recommande avec reserves')
 
         changes = EmmaChangesService.get_changes(
             previous_visit

@@ -501,7 +501,7 @@ Briefing d’Emma | EcommerceIA
 
                                     <div class="emma-card-body">
                                         {% if opportunity.ai_recommendation %}
-                                            <p><span class="emma-decision {% if opportunity.ai_recommendation.decision == 'recommend' %}emma-decision-yes{% else %}emma-decision-no{% endif %}">{% if opportunity.ai_recommendation.decision == 'recommend' %}Recommandé par Emma{% else %}Déconseillé par Emma{% endif %}</span></p>
+                                            <p><span class="emma-decision {% if opportunity.ai_recommendation.decision == 'recommend_with_reservations' %}emma-decision-yes{% elif opportunity.ai_recommendation.decision == 'recommend' %}emma-decision-yes{% else %}emma-decision-no{% endif %}">{% if opportunity.ai_recommendation.decision == 'recommend_with_reservations' %}Recommand&eacute; avec r&eacute;serves par Emma{% elif opportunity.ai_recommendation.decision == 'recommend' %}Recommandé par Emma{% else %}Déconseillé par Emma{% endif %}</span></p>
                                             <p class="emma-summary-preview">{% if opportunity.ai_recommendation.merchant_summary %}{{ opportunity.ai_recommendation.merchant_summary }}{% else %}{{ opportunity.ai_recommendation.summary|truncatewords:45 }}{% endif %}</p>
                                             <details><summary>Voir l analyse complete d Emma</summary><p>{{ opportunity.ai_recommendation.summary|emma_analysis }}</p></details>
                                         {% else %}

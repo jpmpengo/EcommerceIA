@@ -277,3 +277,67 @@ class CJShippingEstimatorTests(
         estimator = CJShippingEstimator(client=client, origin_country="CN")
         estimator.estimate(offer=offer, destination_country="FR", quantity=1)
         client.calculate_freight.assert_called_once_with(variant_id="CJ-VARIANT-DE", origin_country="DE", destination_country="FR", quantity=1)
+
+    def test_shipping_surcharge_within_limit(self):
+        offer = Mock()
+        offer.supplier.name = 'CJdropshipping'
+        offer.supplier_product_id = 'CJ-VARIANT-1'
+        offer.supplier_parent_product_id = ''
+        client = Mock()
+        client.calculate_freight.return_value = [{'logisticPrice': '10', 'logisticAging': '18'}, {'logisticPrice': '10.5', 'logisticAging': '12'}]
+        estimator = CJShippingEstimator(client=client, maximum_surcharge_percent=10)
+        result = estimator.estimate(offer=offer, destination_country='FR')
+        self.assertEqual(result['cost'], Decimal('10.5'))
+        self.assertEqual(result['shipping_days'], 12)
+
+
+    def test_shipping_surcharge_exact_limit(self):
+        offer = Mock()
+        offer.supplier.name = 'CJdropshipping'
+        offer.supplier_product_id = 'CJ-VARIANT-1'
+        offer.supplier_parent_product_id = ''
+        client = Mock()
+        client.calculate_freight.return_value = [{'logisticPrice': '10', 'logisticAging': '18'}, {'logisticPrice': '11', 'logisticAging': '12'}]
+        estimator = CJShippingEstimator(client=client, maximum_surcharge_percent=10)
+        result = estimator.estimate(offer=offer, destination_country='FR')
+        self.assertEqual(result['cost'], Decimal('11'))
+        self.assertEqual(result['shipping_days'], 12)
+
+
+    def test_shipping_surcharge_above_limit(self):
+        offer = Mock()
+        offer.supplier.name = 'CJdropshipping'
+        offer.supplier_product_id = 'CJ-VARIANT-1'
+        offer.supplier_parent_product_id = ''
+        client = Mock()
+        client.calculate_freight.return_value = [{'logisticPrice': '10', 'logisticAging': '18'}, {'logisticPrice': '11.01', 'logisticAging': '12'}]
+        estimator = CJShippingEstimator(client=client, maximum_surcharge_percent=10)
+        result = estimator.estimate(offer=offer, destination_country='FR')
+        self.assertEqual(result['cost'], Decimal('10'))
+        self.assertEqual(result['shipping_days'], 18)
+
+
+    def test_shipping_surcharge_without_delay_improvement(self):
+        offer = Mock()
+        offer.supplier.name = 'CJdropshipping'
+        offer.supplier_product_id = 'CJ-VARIANT-1'
+        offer.supplier_parent_product_id = ''
+        client = Mock()
+        client.calculate_freight.return_value = [{'logisticPrice': '10', 'logisticAging': '18'}, {'logisticPrice': '10.5', 'logisticAging': '18'}]
+        estimator = CJShippingEstimator(client=client, maximum_surcharge_percent=10)
+        result = estimator.estimate(offer=offer, destination_country='FR')
+        self.assertEqual(result['cost'], Decimal('10'))
+        self.assertEqual(result['shipping_days'], 18)
+
+
+    def test_shipping_surcharge_without_cumulative_surcharge(self):
+        offer = Mock()
+        offer.supplier.name = 'CJdropshipping'
+        offer.supplier_product_id = 'CJ-VARIANT-1'
+        offer.supplier_parent_product_id = ''
+        client = Mock()
+        client.calculate_freight.return_value = [{'logisticPrice': '10', 'logisticAging': '18'}, {'logisticPrice': '10.5', 'logisticAging': '15'}, {'logisticPrice': '11', 'logisticAging': '12'}, {'logisticPrice': '11.5', 'logisticAging': '8'}]
+        estimator = CJShippingEstimator(client=client, maximum_surcharge_percent=10)
+        result = estimator.estimate(offer=offer, destination_country='FR')
+        self.assertEqual(result['cost'], Decimal('11'))
+        self.assertEqual(result['shipping_days'], 12)

@@ -23,8 +23,14 @@ class OpportunityCompetitionStudyCompletionService:
         opportunity.saturation_level = result["level"]
         summary = ComparablePriceSummaryService.summarize(opportunity.supplier_offer, "EUR")
         pricing = OpportunityCommercialRecalculationService.calculate(opportunity, market_summary=summary)
+        if pricing["status"] != "ready" and (pricing.get("reason") or "").startswith("Reference de prix du marche indisponible"):
+            from product_intelligence.services.comparable_price_study_completion import ComparablePriceStudyCompletionService
+            blockers = [dict(category="comparable_prices", blocker=pricing.get("reason"), research_action="Rechercher des prix comparables commercialement equivalents", resolution_criterion="Reference tarifaire necessaire disponible")]
+            ComparablePriceStudyCompletionService.run(opportunity.supplier_offer, blockers)
+            summary = ComparablePriceSummaryService.summarize(opportunity.supplier_offer, "EUR")
+            pricing = OpportunityCommercialRecalculationService.calculate(opportunity, market_summary=summary)
         if pricing["status"] != "ready":
-            return {"status": "unresolved", "reason": pricing.get("reason"), "evidence": result}
+            return {"status": "unresolved", "reason": pricing.get("reason"), "evidence": result, "verification_performed": True}
         opportunity.saturation_evidence = result
         opportunity.recommended_price = pricing["recommended_price"]
         opportunity.other_costs = pricing["other_costs"]

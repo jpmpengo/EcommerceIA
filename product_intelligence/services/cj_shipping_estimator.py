@@ -1,4 +1,5 @@
 import re
+from django.conf import settings
 
 from decimal import (
     Decimal,
@@ -13,8 +14,10 @@ class CJShippingEstimator:
         client,
         origin_country="CN",
         maximum_shipping_days=20,
+        maximum_surcharge_percent=None,
     ):
         self.client = client
+        self.maximum_surcharge_percent = settings.SUPPLIER_SHIPPING_MAX_SURCHARGE_PERCENT if maximum_surcharge_percent is None else maximum_surcharge_percent
         self.origin_country = (
             origin_country
         )
@@ -318,6 +321,12 @@ class CJShippingEstimator:
             or admissible_quotes
             or valid_quotes
         )
+
+        if self.maximum_surcharge_percent > 0:
+            minimum_cost = min(quote["cost"] for quote in candidate_quotes)
+            maximum_cost = minimum_cost * (1 + Decimal(str(self.maximum_surcharge_percent)) / Decimal("100"))
+            eligible_quotes = [quote for quote in candidate_quotes if quote["cost"] <= maximum_cost]
+            return min(eligible_quotes, key=lambda quote: (quote["shipping_days"] if quote["shipping_days"] is not None else float("inf"), quote["cost"]))
 
         return min(
             candidate_quotes,

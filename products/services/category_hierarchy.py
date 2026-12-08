@@ -19,6 +19,10 @@ class CategoryHierarchyService:
         path = [str(name).strip() for name in (category_path or []) if str(name).strip()]
         if len(path) != 3 or len(category_path or []) != 3:
             raise ValueError("La categorie doit comporter exactement trois niveaux non vides")
+        leaf_key = CategoryNormalizationService.normalize(CategoryNormalizationService.canonical_name(path[-1]))
+        for existing in Category.objects.select_related('parent', 'parent__parent').filter(parent__parent__isnull=False, parent__parent__parent__isnull=True):
+            if CategoryNormalizationService.normalize(existing.name) == leaf_key:
+                return existing
         parent = None
         for name in path:
             key = CategoryNormalizationService.normalize(name)

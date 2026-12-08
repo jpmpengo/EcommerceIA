@@ -27,6 +27,12 @@ class OpportunityCommercialPricingService:
             summary = market_summary or {}
             field = {"minimum": "minimum_price", "median": "commercial_median_price", "maximum": "maximum_price"}[reference]
             value = commercial_median_price if reference == "median" and commercial_median_price is not None else summary.get(field)
+            if value is None and reference == 'median' and saturation_level == 'moderate':
+                for field, multiplier, fallback_policy in [('maximum_price', Decimal('0.80'), 'maximum_minus_20'), ('minimum_price', Decimal('1.20'), 'minimum_plus_20')]:
+                    fallback = summary.get(field)
+                    if fallback is not None:
+                        target = (Decimal(str(fallback)) * multiplier).quantize(cls.PRECISION, rounding=ROUND_HALF_UP)
+                        return dict(status='ready', recommended_price=max(target, floor), minimum_profitable_price=floor, policy=fallback_policy, floor_applied=target < floor)
             if value is None:
                 return {"status": "incomplete", "reason": "Reference de prix du marche indisponible : " + reference}
             coefficient = LOW_COMPETITION_MULTIPLIER if saturation_level in ("low", "very_low") else MODERATE_COMPETITION_MULTIPLIER

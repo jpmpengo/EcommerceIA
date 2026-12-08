@@ -26,6 +26,11 @@ class ComparablePriceSummaryService:
             )
         )
 
+        return cls.summarize_items(comparable_prices, currency)
+
+    @classmethod
+    def summarize_items(cls, comparable_prices, currency):
+        comparable_prices = list(comparable_prices)
         direct_prices = [c.observed_price for c in comparable_prices if c.commercial_segment == "direct"]
         commercial_median_price = median(direct_prices) if direct_prices else None
 
@@ -47,7 +52,7 @@ class ComparablePriceSummaryService:
         }
 
         collection_batch_id = (
-            comparable_prices.first().collection_batch_id
+            comparable_prices[0].collection_batch_id
             if prices
             else None
         )

@@ -56,7 +56,7 @@ class SupplierOfferAnalysisRunner:
         self.return_reserve_rate = return_reserve_rate
         self.safety_reserve_rate = safety_reserve_rate
 
-    def process(self, supplier_offer, create=False):
+    def process(self, supplier_offer, create=False, summary_service=None):
         ssl_context = truststore.SSLContext(
             ssl.PROTOCOL_TLS_CLIENT
         )
@@ -77,7 +77,8 @@ class SupplierOfferAnalysisRunner:
             pipeline = SupplierOfferAnalysisPipeline(
                 evaluation_service=(
                     SupplierOfferEvaluationService(
-                        price_policy="minimum"
+                        price_policy="minimum",
+                        summary_service=summary_service
                     )
                 ),
                 base_cost_service=(

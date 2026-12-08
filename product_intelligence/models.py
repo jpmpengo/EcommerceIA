@@ -850,7 +850,7 @@ class ComparablePrice(models.Model):
 
 class OpportunityAIRecommendation(models.Model):
     opportunity = models.OneToOneField("product_intelligence.ProductOpportunity", on_delete=models.CASCADE, related_name="ai_recommendation")
-    decision = models.CharField(max_length=20, choices=[("recommend", "Recommander"), ("study", "Etudier"), ("reject", "Deconseiller")])
+    decision = models.CharField(max_length=32, choices=[('recommend_with_reservations', 'Recommande avec reserves'), ("recommend", "Recommander"), ("study", "Etudier"), ("reject", "Deconseiller")])
     summary = models.TextField()
     merchant_summary = models.TextField(blank=True, default="", verbose_name="Synthese commerciale pour le commercant")
     commercial_name = models.CharField(max_length=255, blank=True, default="")

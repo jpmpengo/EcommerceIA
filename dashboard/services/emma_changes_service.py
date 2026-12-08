@@ -12,7 +12,7 @@ class EmmaChangesService:
             .filter(
                 detected_at__gt=previous_visit,
                 status="review",
-                ai_recommendation__decision__in=["recommend", "reject"],
+                ai_recommendation__decision__in=["recommend", "recommend_with_reservations", "reject"],
             )
             .count()
         )

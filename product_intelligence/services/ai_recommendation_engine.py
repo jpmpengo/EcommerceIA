@@ -79,7 +79,7 @@ Ne confonds pas qualification fonctionnelle et segmentation commerciale.
 Ne modifie pas automatiquement le prix recommande et ne remplace pas les calculs financiers EcommerceIA.
 """
 
-    INSTRUCTIONS += """
+    IDEA_FIRST_INSTRUCTIONS = """
 Lorsque decision vaut study, renseigne study_blockers avec les informations essentielles manquantes.
 Pour chaque blocage, fournis category, blocker, research_action et resolution_criterion.
 La categorie category doit etre exactement une des valeurs suivantes : comparable_prices, demand, competition, logistics, other.
@@ -90,7 +90,7 @@ Ne demande pas au commercant de completer les recherches.
 Lorsque decision vaut recommend ou reject, retourne study_blockers vide.
 """
 
-    INSTRUCTIONS += """
+    IDEA_FIRST_INSTRUCTIONS += """
 Ajoute un champ merchant_summary a la reponse structuree, en plus de decision et summary.
 merchant_summary doit contenir 2 a 4 phrases en francais clair, destinees au commercant.
 Commence par la raison principale de recommander ou deconseiller le produit, en accord avec decision.
@@ -102,7 +102,7 @@ Si decision vaut study, explique simplement ce qui manque et indique que les ass
 Conserve dans summary l analyse detaillee et toutes les incertitudes utiles.
 """
 
-    INSTRUCTIONS += """
+    IDEA_FIRST_INSTRUCTIONS += """
 Ajoute commercial_name et commercial_description a la reponse structuree.
 commercial_name : nom commercial court, naturel et en francais.
 commercial_description : description commerciale en francais destinee au client, claire, attractive et factuelle.
@@ -116,7 +116,7 @@ Ces champs ne doivent pas influencer decision, summary ou merchant_summary.
     def __init__(self, client):
         self.client = client
 
-    INSTRUCTIONS += """
+    CATEGORY_INSTRUCTIONS = """
 Categorisation automatique de l opportunite : renseigne category_path avec exactement trois noms de categories hierarchiques, du plus general au plus precis. Utilise le produit fournisseur reel et le contexte de l idee. Consulte les categories existantes si elles sont fournies dans le contexte et reutilise les chemins pertinents. Propose des categories reutilisables pour plusieurs produits, jamais une categorie limitee a un modele ou une reference commerciale. N invente aucune caracteristique du produit. Si la classification reste incertaine, retourne category_path vide.  Compare les categories existantes selon leur signification et pas seulement leur orthographe. Si une categorie existante convient au produit, reutilise exactement son nom et son chemin hierarchique. Ne cree pas de synonyme ou de variante inutile. Propose une nouvelle categorie uniquement si aucune categorie existante ne convient. Les trois niveaux doivent former une hierarchie logique et la categorie finale doit pouvoir accueillir plusieurs produits distincts. Ne demande aucune validation au commercant. Renseigne aussi category_reason : justifie la coherence des trois niveaux avec le produit fournisseur, leur reutilisabilite et le choix de reutiliser ou creer des categories. Si category_path est vide, explique pourquoi la classification est incertaine. Ne presente jamais cette justification comme une preuve independante de verification.
 """
 
@@ -131,8 +131,10 @@ Applique les memes criteres aux opportunites comparables. Justifie toute recomma
 N applique aucun seuil numerique automatique de rejet. Ne modifie pas les calculs financiers fournis.
 """
 
-    def recommend(self, context, additional_instructions=None):
-        instructions = self.INSTRUCTIONS
+    def recommend(self, context, additional_instructions=None, qualification_only=False):
+        instructions = self.INSTRUCTIONS + self.CATEGORY_INSTRUCTIONS
+        if not qualification_only:
+            instructions += self.IDEA_FIRST_INSTRUCTIONS
         if additional_instructions:
             instructions += "\n" + additional_instructions
         return self.client.generate(

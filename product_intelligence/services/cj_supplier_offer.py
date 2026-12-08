@@ -77,6 +77,33 @@ class CJSupplierOfferService:
         product_idea=None,
         supplier_search_keyword="",
     ):
+        variant_id, defaults = self.prepare_variant_data(product, variant, stock, stock_country, supplier_search_keyword)
+
+        lookup = {
+            "supplier": supplier,
+            "supplier_product_id": variant_id,
+        }
+
+        if market_observation is not None:
+            lookup["market_observation"] = (
+                market_observation
+            )
+
+        if product_idea is not None:
+            lookup["product_idea"] = (
+                product_idea
+            )
+
+        offer, _ = (
+            SupplierOffer.objects.update_or_create(
+                **lookup,
+                defaults=defaults,
+            )
+        )
+
+        return offer
+
+    def prepare_variant_data(self, product, variant, stock, stock_country='', supplier_search_keyword=''):
         variant_features = {}
 
         if self.variant_features_service is not None:
@@ -104,25 +131,7 @@ class CJSupplierOfferService:
             or ""
         )
 
-        lookup = {
-            "supplier": supplier,
-            "supplier_product_id": variant_id,
-        }
-
-        if market_observation is not None:
-            lookup["market_observation"] = (
-                market_observation
-            )
-
-        if product_idea is not None:
-            lookup["product_idea"] = (
-                product_idea
-            )
-
-        offer, _ = (
-            SupplierOffer.objects.update_or_create(
-                **lookup,
-                defaults={
+        return variant_id, {
                     "product_description": product.get("product_description") or "",
                     "product_name": (
                         variant.get(
@@ -220,8 +229,4 @@ class CJSupplierOfferService:
                     "variant_features": (
                         variant_features
                     ),
-                },
-            )
-        )
-
-        return offer
+                }

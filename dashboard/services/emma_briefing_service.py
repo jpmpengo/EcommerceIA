@@ -20,7 +20,7 @@ class EmmaBriefingService:
 
         opportunities = (
             ProductOpportunity.objects
-            .filter(status="review", ai_recommendation__decision__in=["recommend", "reject"])
+            .filter(status="review", ai_recommendation__decision__in=["recommend", "recommend_with_reservations", "reject"])
             .select_related("supplier_offer", "ai_recommendation")
             .order_by(F("opportunity_score").desc(nulls_last=True), "-detected_at")
         )

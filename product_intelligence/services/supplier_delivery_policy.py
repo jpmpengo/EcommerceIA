@@ -1,12 +1,27 @@
+from django.conf import settings
+
+
 class SupplierDeliveryPolicyService:
 
     def __init__(
         self,
-        preferred_maximum_days=10,
-        absolute_maximum_days=50,
-        slow_score_penalty=15,
-        priority_maximum_days=20,
+        preferred_maximum_days=None,
+        absolute_maximum_days=None,
+        slow_score_penalty=None,
+        priority_maximum_days=None,
     ):
+        if preferred_maximum_days is None:
+            preferred_maximum_days = settings.SUPPLIER_PREFERRED_MAXIMUM_DAYS
+
+        if absolute_maximum_days is None:
+            absolute_maximum_days = settings.SUPPLIER_ABSOLUTE_MAXIMUM_DAYS
+
+        if slow_score_penalty is None:
+            slow_score_penalty = settings.SUPPLIER_SLOW_SCORE_PENALTY
+
+        if priority_maximum_days is None:
+            priority_maximum_days = settings.SUPPLIER_PRIORITY_MAXIMUM_DAYS
+
         if (
             preferred_maximum_days
             > priority_maximum_days

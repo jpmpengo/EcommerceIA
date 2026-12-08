@@ -21,6 +21,7 @@ class ComparablePricePersistenceService:
         search_query,
         model_name,
         activate=True,
+        qualification_status='collected',
     ):
         saved_prices = []
         batch_id = uuid4()
@@ -34,6 +35,7 @@ class ComparablePricePersistenceService:
         for result in results[
             :cls.MAXIMUM_COMPARABLE_PRICES
         ]:
+            result = {key: value.replace(chr(0), '') if isinstance(value, str) else value for key, value in result.items()}
             source_url = result[
                 "source_url"
             ]
@@ -60,6 +62,7 @@ class ComparablePricePersistenceService:
                     currency=result["currency"],
                     source_title=result["source_title"],
                     search_query=search_query,
+                    qualification_status=qualification_status,
                     evidence=result["evidence"],
                     model_name=model_name,
                     commercial_segment=result.get('commercial_segment') or 'unclassified',
